@@ -2,2631 +2,307 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Detektiv-Rätsel · Logiksetup</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Krimi-Dinner ohne Spielleiter</title>
+  <meta name="description" content="Spielleiterloses Krimi-Dinner für 5 bis 12 Mitspieler mit exaktem Logik-Solver, P2P-Sync, Offline-Seed-Modus und optionalem Gemini Storytelling." />
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
   <style>
     :root {
-      --background: #f8fafc;
-      --card: #ffffff;
-      --border: #e2e8f0;
-      --foreground: #0f172a;
-      --muted-foreground: #64748b;
-      --code-foreground: #1e293b;
-      --primary: #2563eb;
-      --primary-foreground: #ffffff;
-      --secondary: #f1f5f9;
-      --secondary-foreground: #0f172a;
-      --link: #2563eb;
-      --success: #16a34a;
-      --warning: #d97706;
-      --error: #dc2626;
+      --bg: #f6f2ea;
+      --bg-elev: #ffffff;
+      --bg-soft: #efe9dc;
+      --border: #d9cfbc;
+      --text: #1c1e24;
+      --text-muted: #5c606c;
+      --accent: #9e6b1b;
+      --accent-soft: #f3e6cc;
+      --accent-ink: #ffffff;
+      --danger: #9e2f3d;
+      --danger-soft: #f9e4e7;
+      --ok: #1f7a5a;
+      --ok-soft: #dff4ec;
+      --shadow: 0 8px 28px rgba(28, 30, 36, 0.08);
     }
+
     @media (prefers-color-scheme: dark) {
-      :root {
-        --background: #0b1120;
-        --card: #111827;
-        --border: #1f2937;
-        --foreground: #f8fafc;
-        --muted-foreground: #94a3b8;
-        --code-foreground: #e2e8f0;
-        --primary: #3b82f6;
-        --primary-foreground: #ffffff;
-        --secondary: #1e293b;
-        --secondary-foreground: #f8fafc;
-        --link: #60a5fa;
-        --success: #22c55e;
-        --warning: #f59e0b;
-        --error: #ef4444;
+      :root:not([data-theme="light"]) {
+        --bg: #0c0e14;
+        --bg-elev: #151923;
+        --bg-soft: #1d2230;
+        --border: #2b3244;
+        --text: #f0ece2;
+        --text-muted: #9ca3b5;
+        --accent: #d9a84e;
+        --accent-soft: rgba(217, 168, 78, 0.14);
+        --accent-ink: #12100a;
+        --danger: #e06572;
+        --danger-soft: rgba(224, 101, 114, 0.14);
+        --ok: #46c293;
+        --ok-soft: rgba(70, 194, 147, 0.14);
+        --shadow: 0 12px 34px rgba(0, 0, 0, 0.35);
       }
     }
-    body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+    :root[data-theme="dark"] {
+      --bg: #0c0e14;
+      --bg-elev: #151923;
+      --bg-soft: #1d2230;
+      --border: #2b3244;
+      --text: #f0ece2;
+      --text-muted: #9ca3b5;
+      --accent: #d9a84e;
+      --accent-soft: rgba(217, 168, 78, 0.14);
+      --accent-ink: #12100a;
+      --danger: #e06572;
+      --danger-soft: rgba(224, 101, 114, 0.14);
+      --ok: #46c293;
+      --ok-soft: rgba(70, 194, 147, 0.14);
+      --shadow: 0 12px 34px rgba(0, 0, 0, 0.35);
     }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    .font-serif-display {
+      font-family: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+    }
+
+    .card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-soft {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      font-weight: 600;
+      border-radius: 12px;
+      padding: 0.72rem 1.05rem;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
+      font-size: 0.95rem;
+      line-height: 1.2;
+      user-select: none;
+    }
+    .btn:active { transform: scale(0.985); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
+
+    .btn-secondary {
+      background: var(--bg-soft);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-secondary:hover:not(:disabled) { border-color: var(--accent); }
+
+    .btn-ok {
+      background: var(--ok);
+      color: #071912;
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-muted);
+      padding: 0.45rem 0.65rem;
+      font-size: 0.85rem;
+    }
+    .btn-ghost:hover:not(:disabled) { color: var(--text); background: var(--bg-soft); }
+
+    .input, .select, .textarea {
+      width: 100%;
+      background: var(--bg-soft);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.68rem 0.85rem;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 0.35rem;
+      letter-spacing: 0.01em;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.22rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+    .badge-accent { background: var(--accent-soft); color: var(--accent); }
+    .badge-ok { background: var(--ok-soft); color: var(--ok); }
+    .badge-danger { background: var(--danger-soft); color: var(--danger); }
+    .badge-neutral { background: var(--bg-soft); color: var(--text-muted); border: 1px solid var(--border); }
+
+    .muted { color: var(--text-muted); }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .footer-gate {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      background: color-mix(in srgb, var(--bg-elev) 94%, transparent);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+
+    .toast-host {
+      position: fixed;
+      top: 4.25rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      width: min(92vw, 440px);
+      pointer-events: none;
+    }
+    .toast-item {
+      pointer-events: auto;
+      background: var(--bg-elev);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 12px;
+      padding: 0.7rem 0.9rem;
+      box-shadow: var(--shadow);
+      font-size: 0.88rem;
+      margin-bottom: 0.5rem;
+    }
+    .toast-item.ok { border-left-color: var(--ok); }
+    .toast-item.err { border-left-color: var(--danger); }
+
+    .stepper-scroll {
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .stepper-scroll::-webkit-scrollbar { display: none; }
+
+    .room-code-big {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      letter-spacing: 0.2em;
+      font-size: clamp(1.85rem, 6vw, 2.5rem);
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .log-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.74rem;
+      line-height: 1.45;
+      background: #0a0c10;
+      color: #c8d0e0;
+      border: 1px solid #232836;
+      border-radius: 10px;
+      padding: 0.65rem 0.75rem;
+      max-height: 190px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .log-ok { color: #5ee2ab; }
+    .log-warn { color: #f2c464; }
+    .log-err { color: #f27c89; }
+
+    .notebook-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .notebook-table th, .notebook-table td {
+      border-bottom: 1px solid var(--border);
+      padding: 0.55rem 0.45rem;
+      text-align: left;
+      font-size: 0.84rem;
+      vertical-align: top;
+    }
+
+    .reveal-banner {
+      background: linear-gradient(135deg, var(--danger-soft), var(--accent-soft));
+      border: 1px solid var(--accent);
+    }
+
+    .hidden { display: none !important; }
   </style>
 </head>
-<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
-  <div class="max-w-6xl mx-auto px-4 py-5 space-y-5">
-    <!-- Header -->
-    <header class="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[var(--border)]">
-      <div class="space-y-1 min-w-0">
-        <div class="flex items-center gap-2 flex-wrap">
-          <h1 class="text-lg font-semibold tracking-tight text-[var(--foreground)]">Detektiv-Rätsel · Studio</h1>
-          <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)]">
-            Stufe 1 &amp; 2 · Logik + Story
-          </span>
-        </div>
-        <p class="text-xs text-[var(--muted-foreground)]">
-          Exakter Multi-Kategorie-Solver, Minimalitäts-Pruning, Anti-Spoiler-Sperre &amp; Gemini Storytelling.
-        </p>
+<body>
+  <header class="topbar">
+    <div style="max-width:780px;margin:0 auto;padding:0.7rem 1rem;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+      <button id="brandBtn" class="btn-ghost" style="padding:0.2rem 0.3rem;display:flex;align-items:center;gap:0.45rem;color:var(--text);">
+        <span style="font-size:1.2rem;">🕯️</span>
+        <span class="font-serif-display" style="font-size:1.05rem;font-weight:700;letter-spacing:0.01em;">Krimi-Dinner</span>
+      </button>
+      <div style="display:flex;align-items:center;gap:0.4rem;">
+        <span id="topRoomPill" class="badge badge-accent hidden" style="font-family:monospace;"></span>
+        <button id="themeToggleBtn" class="btn-ghost" title="Hell/Dunkel umschalten" aria-label="Farbschema umschalten">🌓</button>
+        <button id="leaveBtn" class="btn-ghost hidden" title="Runde verlassen">Verlassen</button>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button id="btn-generate" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
-          Neues Rätsel generieren
-        </button>
-        <button id="btn-prune" type="button" class="px-3 py-2 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer">
-          Pruning prüfen
-        </button>
-      </div>
-    </header>
-
-    <!-- Status-Leiste -->
-    <section id="status-bar" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex items-center justify-between gap-2">
-        <div>
-          <div class="text-xs text-[var(--muted-foreground)]">Eindeutigkeit (Solver)</div>
-          <div id="status-uniqueness" class="text-sm font-semibold mt-0.5">–</div>
-        </div>
-        <span id="badge-uniqueness" class="text-xs font-medium px-2.5 py-1 rounded-full border">–</span>
-      </div>
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex items-center justify-between gap-2">
-        <div>
-          <div class="text-xs text-[var(--muted-foreground)]">Minimalität (Pruning)</div>
-          <div id="status-minimality" class="text-sm font-semibold mt-0.5">–</div>
-        </div>
-        <span id="badge-minimality" class="text-xs font-medium px-2.5 py-1 rounded-full border">–</span>
-      </div>
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex items-center justify-between gap-2">
-        <div>
-          <div class="text-xs text-[var(--muted-foreground)]">Anti-Spoiler-Sperre</div>
-          <div id="status-antispoiler" class="text-sm font-semibold mt-0.5">–</div>
-        </div>
-        <span id="badge-antispoiler" class="text-xs font-medium px-2.5 py-1 rounded-full border">–</span>
-      </div>
-    </section>
-
-    <!-- Hauptbereich -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      <!-- Linke Spalte: Parameter, Kategorien & Slots -->
-      <aside class="lg:col-span-4 space-y-4">
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
-          <h2 class="text-sm font-semibold text-[var(--foreground)]">1. Parameter</h2>
-
-          <div class="space-y-1.5">
-            <label for="cfg-difficulty" class="block text-xs text-[var(--muted-foreground)]">Schwierigkeitsgrad</label>
-            <select id="cfg-difficulty" class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs">
-              <option value="leicht">Leicht (ab ca. 6 J. · viele direkte Hinweise)</option>
-              <option value="mittel">Mittel (ab ca. 8 J. · mehr Querverbindungen)</option>
-              <option value="schwer">Schwer (Profis · keine direkten Zuordnungen, Entweder-Oder)</option>
-            </select>
-          </div>
-
-          <div class="grid grid-cols-2 gap-3">
-            <div class="space-y-1.5">
-              <label for="cfg-n" class="block text-xs text-[var(--muted-foreground)]">Verdächtige (n)</label>
-              <select id="cfg-n" class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs">
-                <option value="3">3 Verdächtige</option>
-                <option value="4">4 Verdächtige</option>
-                <option value="5">5 Verdächtige</option>
-                <option value="6">6 Verdächtige</option>
-              </select>
-            </div>
-            <div class="space-y-1.5">
-              <label for="cfg-mode" class="block text-xs text-[var(--muted-foreground)]">Tat-Indiz-Kategorie</label>
-              <select id="cfg-mode" class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs"></select>
-            </div>
-          </div>
-
-          <div class="space-y-1.5">
-            <label for="cfg-seed" class="block text-xs text-[var(--muted-foreground)]">Seed (optional, für Reproduzierbarkeit)</label>
-            <div class="flex gap-2">
-              <input id="cfg-seed" type="number" placeholder="z. B. 42 (leer = zufällig)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs font-mono" />
-              <button id="btn-seed-random" type="button" title="Zufälligen Seed setzen" class="px-2.5 py-2 rounded-lg text-xs border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90 cursor-pointer">
-                Würfel
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Indizienkategorien -->
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="text-sm font-semibold text-[var(--foreground)]">2. Indizienkategorien</h2>
-            <span class="text-xs text-[var(--muted-foreground)]">min. 2 aktiv</span>
-          </div>
-          <p class="text-xs text-[var(--muted-foreground)]">
-            Wähle aus, welche Kategorien (neben den Verdächtigen) im Rätsel kombiniert werden.
-          </p>
-          <div id="categories-list" class="space-y-2"></div>
-
-          <div class="pt-2 border-t border-[var(--border)] flex gap-2">
-            <input id="custom-cat-name" type="text" placeholder="Eigene Kategorie (z. B. Begleiter)" class="flex-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2.5 py-1.5 text-xs" />
-            <button id="btn-add-category" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 cursor-pointer">
-              + Hinzufügen
-            </button>
-          </div>
-        </div>
-
-        <!-- Slots / Platzhalter -->
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="text-sm font-semibold text-[var(--foreground)]">3. Slots / Platzhalter</h2>
-            <button id="btn-reset-slots" type="button" class="text-xs text-[var(--link)] hover:underline cursor-pointer">
-              Standard-Platzhalter
-            </button>
-          </div>
-          <p class="text-xs text-[var(--muted-foreground)]">
-            Neutral lassen für späteres LLM-Mapping oder direkt eigene Begriffe testen.
-          </p>
-          <div id="slots-editor" class="space-y-3"></div>
-        </div>
-      </aside>
-
-      <!-- Rechte Spalte: Hinweise, Lösung, JSON -->
-      <main class="lg:col-span-8 space-y-4">
-        <!-- Hinweise -->
-        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="text-sm font-semibold text-[var(--foreground)]">4. Aktive Hinweise (<span id="clue-count">0</span>)</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">
-                Einzelne Hinweise entfernen oder hinzufügen, um die Eindeutigkeit live zu testen.
-              </p>
-            </div>
-          </div>
-
-          <ul id="clue-list" class="space-y-2"></ul>
-
-          <!-- Täter-Hinweis -->
-          <div class="mt-3 p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] space-y-1">
-            <div class="text-xs font-medium text-[var(--muted-foreground)]">Abschluss-Indiz (Anti-Spoiler-gesichert)</div>
-            <div id="taeter-hinweis-box" class="text-sm font-semibold text-[var(--foreground)]">–</div>
-          </div>
-
-          <!-- Hinweis manuell hinzufügen -->
-          <details class="pt-2 border-t border-[var(--border)]">
-            <summary class="text-xs font-medium text-[var(--link)] cursor-pointer select-none">
-              + Weiteren wahren Hinweis aus Kandidaten-Pool hinzufügen
-            </summary>
-            <div class="mt-3 flex flex-col sm:flex-row gap-2">
-              <select id="add-clue-select" class="flex-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs"></select>
-              <button id="btn-add-clue" type="button" class="px-3 py-2 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 cursor-pointer">
-                Hinzufügen
-              </button>
-            </div>
-          </details>
-        </section>
-
-        <!-- Lösungstabelle -->
-        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="text-sm font-semibold text-[var(--foreground)]">5. Geheime Lösungstabelle</h2>
-            <button id="btn-toggle-solution" type="button" class="text-xs px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] cursor-pointer">
-              Ausblenden
-            </button>
-          </div>
-          <div id="solution-container" class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead id="solution-thead"></thead>
-              <tbody id="solution-tbody" class="divide-y divide-[var(--border)]"></tbody>
-            </table>
-          </div>
-        </section>
-
-        <!-- Blueprint JSON -->
-        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="text-sm font-semibold text-[var(--foreground)]">6. Blueprint-JSON (für Stufe 2)</h2>
-            <div class="flex items-center gap-2">
-              <span id="copy-feedback" class="text-xs text-[var(--success)] hidden">Kopiert!</span>
-              <button id="btn-copy-json" type="button" class="text-xs px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90 cursor-pointer">
-                JSON kopieren
-              </button>
-              <button id="btn-download-json" type="button" class="text-xs px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90 cursor-pointer">
-                Download .json
-              </button>
-            </div>
-          </div>
-          <pre id="json-output" class="text-xs font-mono bg-[var(--background)] border border-[var(--border)] rounded-lg p-3 overflow-x-auto max-h-80 text-[var(--code-foreground)]"></pre>
-        </section>
-
-        <!-- Stufe 2: Storytelling mit Gemini Free Tier -->
-        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="text-sm font-semibold text-[var(--foreground)]">7. Storytelling (Stufe 2 · Gemini Free Tier)</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">
-                Formuliert das geprüfte Blueprint-JSON mit strengen Logik-Leitplanken in eine kindgerechte Detektivgeschichte um.
-              </p>
-            </div>
-            <span class="text-xs px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)]">
-              Gemini API (Direct Fetch)
-            </span>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <label for="gemini-api-key" class="block text-xs text-[var(--muted-foreground)]">Gemini API Key</label>
-                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-xs text-[var(--link)] hover:underline">
-                  Kostenlosen Key holen ↗
-                </a>
-              </div>
-              <input id="gemini-api-key" type="password" placeholder="AIza... (wird nur lokal im Browser gespeichert)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs font-mono" />
-            </div>
-
-            <div class="space-y-1.5">
-              <label for="gemini-model" class="block text-xs text-[var(--muted-foreground)]">Gemini-Modell</label>
-              <select id="gemini-model" class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs">
-                <option value="gemini-3.5-flash-lite" selected>gemini-3.5-flash-lite (Schnellstes Free-Tier · Empfohlen)</option>
-                <option value="gemini-4-hydrogen">gemini-4-hydrogen (Gemini 4 Hydrogen · Hohe Qualität · Free Tier)</option>
-                <option value="gemini-3.8-flash">gemini-3.8-flash (Gemini 3.8 Flash · Free Tier)</option>
-                <option value="gemini-4-neon">gemini-4-neon (Gemini 4 Neon · Nur Paid Tier)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div class="space-y-1.5">
-              <label for="story-age" class="block text-xs text-[var(--muted-foreground)]">Zielgruppe (Alter)</label>
-              <select id="story-age" class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs">
-                <option value="6–7">6–7 Jahre</option>
-                <option value="8–10" selected>8–10 Jahre</option>
-                <option value="10–12">10–12 Jahre</option>
-              </select>
-            </div>
-            <div class="space-y-1.5">
-              <label for="gemini-thinking" class="block text-xs text-[var(--muted-foreground)]">Denkzeit / Tempo</label>
-              <select id="gemini-thinking" class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs">
-                <option value="minimal" selected>Ultraschnell (Minimal / Low · Empfohlen)</option>
-                <option value="low">Schnell (Low Thinking)</option>
-                <option value="medium">Ausgewogen (Medium Thinking)</option>
-                <option value="default">Modell-Standard (High · langsam)</option>
-              </select>
-            </div>
-            <div class="space-y-1.5">
-              <label for="story-theme" class="block text-xs text-[var(--muted-foreground)]">Wunsch-Thema (optional)</label>
-              <input id="story-theme" type="text" placeholder="z. B. Kuchen im Zoo" class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs" />
-            </div>
-          </div>
-
-          <!-- Zuverlässigkeits- & Diagnose-Optionen -->
-          <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] space-y-2.5">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div class="space-y-1">
-                <label for="gemini-transport" class="block text-xs text-[var(--muted-foreground)]">Übertragungsmodus</label>
-                <select id="gemini-transport" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] px-2.5 py-1.5 text-xs">
-                  <option value="sse" selected>Live-Stream (SSE · Standard)</option>
-                  <option value="unary">Standard-Request (ohne Stream · stabiler bei Abbrüchen)</option>
-                </select>
-              </div>
-              <div class="space-y-1">
-                <label for="gemini-timeout" class="block text-xs text-[var(--muted-foreground)]">Watchdog-Timeout (ohne Antwort)</label>
-                <select id="gemini-timeout" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] px-2.5 py-1.5 text-xs">
-                  <option value="30">30s Inaktivitäts-Timeout</option>
-                  <option value="45" selected>45s Inaktivitäts-Timeout · Empfohlen</option>
-                  <option value="90">90s Inaktivitäts-Timeout</option>
-                </select>
-              </div>
-            </div>
-            <div class="flex flex-wrap gap-x-5 gap-y-1.5 pt-1 text-xs">
-              <label class="inline-flex items-center gap-1.5 cursor-pointer text-[var(--foreground)]">
-                <input id="gemini-auto-fallback" type="checkbox" checked class="accent-[var(--primary)]" />
-                <span>Auto-Fallback bei Timeout/429/503</span>
-              </label>
-              <label class="inline-flex items-center gap-1.5 cursor-pointer text-[var(--foreground)]">
-                <input id="gemini-include-thoughts" type="checkbox" checked class="accent-[var(--primary)]" />
-                <span>Modell-Gedanken live anzeigen</span>
-              </label>
-              <label class="inline-flex items-center gap-1.5 cursor-pointer text-[var(--foreground)]">
-                <input id="story-detailed-explanation" type="checkbox" class="accent-[var(--primary)]" />
-                <span>Ausführliche Schritt-für-Schritt-Lösung (mehr Denkzeit)</span>
-              </label>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-2">
-              <button id="btn-generate-story" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
-                Story mit Gemini generieren
-              </button>
-              <button id="btn-abort-story" type="button" class="hidden px-3 py-2 rounded-lg text-xs font-medium border border-[var(--border)] text-[var(--error)] hover:opacity-90 transition cursor-pointer">
-                Abbrechen
-              </button>
-              <button id="btn-test-gemini" type="button" class="px-3 py-2 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer">
-                API &amp; Modell testen
-              </button>
-              <button id="btn-copy-prompt" type="button" class="px-3 py-2 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer">
-                Prompt kopieren
-              </button>
-            </div>
-            <div class="flex items-center gap-2">
-              <span id="story-timer" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]">0.0s</span>
-              <span id="story-state-badge" class="text-xs font-medium px-2.5 py-1 rounded-full border border-[var(--border)] text-[var(--muted-foreground)]">
-                Bereit
-              </span>
-            </div>
-          </div>
-
-          <!-- Live-Telemetrie-Leiste -->
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-            <div class="p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">
-              <div class="text-xs text-[var(--muted-foreground)]">Phase</div>
-              <div id="kpi-phase" class="text-xs font-mono font-semibold text-[var(--foreground)] truncate mt-0.5">Bereit</div>
-            </div>
-            <div class="p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">
-              <div class="text-xs text-[var(--muted-foreground)]">Laufzeit</div>
-              <div id="kpi-elapsed" class="text-xs font-mono font-semibold tabular-nums text-[var(--foreground)] mt-0.5">0.0s</div>
-            </div>
-            <div class="p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">
-              <div class="text-xs text-[var(--muted-foreground)]">Erstes Signal</div>
-              <div id="kpi-ttft" class="text-xs font-mono font-semibold tabular-nums text-[var(--foreground)] mt-0.5">–</div>
-            </div>
-            <div class="p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">
-              <div class="text-xs text-[var(--muted-foreground)]">Stream</div>
-              <div id="kpi-stream" class="text-xs font-mono font-semibold tabular-nums text-[var(--foreground)] truncate mt-0.5">0 Chunks · 0 Z.</div>
-            </div>
-            <div class="col-span-2 sm:col-span-1 p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">
-              <div class="text-xs text-[var(--muted-foreground)]">Tokens (in/th/out)</div>
-              <div id="kpi-tokens" class="text-xs font-mono font-semibold tabular-nums text-[var(--foreground)] truncate mt-0.5">–</div>
-            </div>
-          </div>
-
-          <div id="story-status" class="text-xs text-[var(--muted-foreground)]"></div>
-          <div id="story-error" role="alert" class="hidden p-3 rounded-lg border text-xs space-y-1" style="border-color:var(--error);color:var(--error)"></div>
-
-          <!-- Einklappbare Modell-Gedanken (Live) -->
-          <details id="story-thoughts-wrap" class="hidden rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 space-y-2">
-            <summary class="text-xs font-medium text-[var(--muted-foreground)] cursor-pointer select-none">
-              Modell-Gedanken (Live · <span id="story-thoughts-chars">0</span> Zeichen)
-            </summary>
-            <pre id="story-thoughts" class="mt-2 text-xs whitespace-pre-wrap font-mono leading-relaxed text-[var(--muted-foreground)] max-h-48 overflow-y-auto"></pre>
-          </details>
-
-          <div id="story-output-wrap" class="hidden space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-medium text-[var(--muted-foreground)]">Generierte Geschichte (Markdown · Live-Stream)</span>
-              <div class="flex items-center gap-2">
-                <button id="btn-copy-story" type="button" class="text-xs px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] cursor-pointer">
-                  Story kopieren
-                </button>
-                <button id="btn-download-story" type="button" class="text-xs px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] cursor-pointer">
-                  Download .md
-                </button>
-              </div>
-            </div>
-            <pre id="story-output" class="text-xs whitespace-pre-wrap font-sans leading-relaxed bg-[var(--background)] border border-[var(--border)] rounded-lg p-4 overflow-x-auto max-h-[32rem] text-[var(--foreground)]"></pre>
-          </div>
-
-          <!-- KI-Schnittstellen-Log -->
-          <details open class="pt-3 border-t border-[var(--border)] space-y-2">
-            <summary class="flex items-center justify-between gap-2 text-xs font-medium text-[var(--foreground)] cursor-pointer select-none">
-              <span>KI-Schnittstellen-Log (Live-Diagnose)</span>
-              <span class="flex items-center gap-1.5">
-                <button id="btn-copy-log" type="button" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
-                  Log kopieren
-                </button>
-                <button id="btn-clear-log" type="button" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
-                  Log leeren
-                </button>
-              </span>
-            </summary>
-            <div id="ai-log-list" class="mt-2 bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5 font-mono text-xs space-y-1 max-h-64 overflow-y-auto text-[var(--muted-foreground)]">
-              <div>Noch keine API-Anfrage gesendet.</div>
-            </div>
-          </details>
-        </section>
-      </main>
     </div>
-  </div>
+  </header>
 
-  <script>
-    // =========================================================================
-    // 1. Kategorien-Definitionen & Generalisierte Logik-Engine
-    // =========================================================================
-    const DEFAULT_CATEGORIES = [
-      {
-        key: "orte",
-        label: "Ort",
-        prefix: "ORT",
-        active: true,
-        personEq: (p, v) => `${p} war am Ort '${v}'.`,
-        personNeq: (p, v) => `${p} war NICHT am Ort '${v}'.`,
-        personOr: (p, v1, v2) => `${p} war entweder am Ort '${v1}' oder am Ort '${v2}'.`,
-        personNeqPair: (p, v1, v2) => `${p} war weder am Ort '${v1}' noch am Ort '${v2}'.`,
-        samePool: (p1, p2, v1, v2) => `${p1} und ${p2} waren an den Orten '${v1}' und '${v2}' (Reihenfolge unbekannt).`,
-        eitherPerson: (p1, p2, v) => `Entweder ${p1} oder ${p2} war am Ort '${v}'.`,
-        subjectPhrase: (v) => `Die Person am Ort '${v}'`,
-        hasPredicate: (v) => `war am Ort '${v}'`,
-        notHasPredicate: (v) => `war NICHT am Ort '${v}'`,
-        orPredicate: (v1, v2) => `war entweder am Ort '${v1}' oder am Ort '${v2}'`,
-        culpritHint: (v) => `Die Tat geschah am Ort: ${v}.`,
-      },
-      {
-        key: "gegenstaende",
-        label: "Gegenstand",
-        prefix: "GEGENSTAND",
-        active: true,
-        personEq: (p, v) => `${p} hatte den Gegenstand '${v}'.`,
-        personNeq: (p, v) => `${p} hatte NICHT den Gegenstand '${v}'.`,
-        personOr: (p, v1, v2) => `${p} hatte entweder den Gegenstand '${v1}' oder '${v2}'.`,
-        personNeqPair: (p, v1, v2) => `${p} hatte weder den Gegenstand '${v1}' noch '${v2}'.`,
-        samePool: (p1, p2, v1, v2) => `${p1} und ${p2} hatten die Gegenstände '${v1}' und '${v2}' (Reihenfolge unbekannt).`,
-        eitherPerson: (p1, p2, v) => `Entweder ${p1} oder ${p2} hatte den Gegenstand '${v}'.`,
-        subjectPhrase: (v) => `Die Person mit dem Gegenstand '${v}'`,
-        hasPredicate: (v) => `hatte den Gegenstand '${v}'`,
-        notHasPredicate: (v) => `hatte NICHT den Gegenstand '${v}'`,
-        orPredicate: (v1, v2) => `hatte entweder den Gegenstand '${v1}' oder '${v2}'`,
-        culpritHint: (v) => `Am Tatort wurde zurückgelassen: ${v}.`,
-      },
-      {
-        key: "motive",
-        label: "Motiv",
-        prefix: "MOTIV",
-        active: false,
-        personEq: (p, v) => `${p} hatte das Motiv '${v}'.`,
-        personNeq: (p, v) => `${p} hatte NICHT das Motiv '${v}'.`,
-        personOr: (p, v1, v2) => `${p} hatte entweder das Motiv '${v1}' oder '${v2}'.`,
-        personNeqPair: (p, v1, v2) => `${p} hatte weder das Motiv '${v1}' noch '${v2}'.`,
-        samePool: (p1, p2, v1, v2) => `${p1} und ${p2} hatten die Motive '${v1}' und '${v2}' (Reihenfolge unbekannt).`,
-        eitherPerson: (p1, p2, v) => `Entweder ${p1} oder ${p2} hatte das Motiv '${v}'.`,
-        subjectPhrase: (v) => `Die Person mit dem Motiv '${v}'`,
-        hasPredicate: (v) => `hatte das Motiv '${v}'`,
-        notHasPredicate: (v) => `hatte NICHT das Motiv '${v}'`,
-        orPredicate: (v1, v2) => `hatte entweder das Motiv '${v1}' oder '${v2}'`,
-        culpritHint: (v) => `Das entscheidende Tat-Motiv war: ${v}.`,
-      },
-      {
-        key: "uhrzeiten",
-        label: "Uhrzeit",
-        prefix: "UHRZEIT",
-        active: false,
-        personEq: (p, v) => `${p} war zur Uhrzeit '${v}' aktiv.`,
-        personNeq: (p, v) => `${p} war NICHT zur Uhrzeit '${v}' aktiv.`,
-        personOr: (p, v1, v2) => `${p} war entweder um '${v1}' oder um '${v2}' aktiv.`,
-        personNeqPair: (p, v1, v2) => `${p} war weder um '${v1}' noch um '${v2}' aktiv.`,
-        samePool: (p1, p2, v1, v2) => `${p1} und ${p2} waren zu den Zeiten '${v1}' und '${v2}' aktiv (Reihenfolge unbekannt).`,
-        eitherPerson: (p1, p2, v) => `Entweder ${p1} oder ${p2} war um '${v}' aktiv.`,
-        subjectPhrase: (v) => `Die Person zur Uhrzeit '${v}'`,
-        hasPredicate: (v) => `war um '${v}' aktiv`,
-        notHasPredicate: (v) => `war NICHT um '${v}' aktiv`,
-        orPredicate: (v1, v2) => `war entweder um '${v1}' oder um '${v2}' aktiv`,
-        culpritHint: (v) => `Die Tat geschah zur Uhrzeit: ${v}.`,
-      },
-      {
-        key: "spuren",
-        label: "Spur",
-        prefix: "SPUR",
-        active: false,
-        personEq: (p, v) => `${p} hinterließ die Spur '${v}'.`,
-        personNeq: (p, v) => `${p} hinterließ NICHT die Spur '${v}'.`,
-        personOr: (p, v1, v2) => `${p} hinterließ entweder die Spur '${v1}' oder '${v2}'.`,
-        personNeqPair: (p, v1, v2) => `${p} hinterließ weder die Spur '${v1}' noch '${v2}'.`,
-        samePool: (p1, p2, v1, v2) => `${p1} und ${p2} hinterließen die Spuren '${v1}' und '${v2}' (Reihenfolge unbekannt).`,
-        eitherPerson: (p1, p2, v) => `Entweder ${p1} oder ${p2} hinterließ die Spur '${v}'.`,
-        subjectPhrase: (v) => `Die Person mit der Spur '${v}'`,
-        hasPredicate: (v) => `hinterließ die Spur '${v}'`,
-        notHasPredicate: (v) => `hinterließ NICHT die Spur '${v}'`,
-        orPredicate: (v1, v2) => `hinterließ entweder die Spur '${v1}' oder '${v2}'`,
-        culpritHint: (v) => `Am Tatort wurde folgende Spur gesichert: ${v}.`,
-      },
-    ];
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
 
-    function makeCustomCategory(label) {
-      const clean = label.trim();
-      const slug = clean.toLowerCase().replace(/[^a-z0-9äöüß]+/gi, "_").replace(/^_|_$/g, "") || "kategorie";
-      const prefix = clean.toUpperCase().replace(/[^A-Z0-9ÄÖÜ]+/g, "_").replace(/^_|_$/g, "") || "KATEGORIE";
-      return {
-        key: slug + "_" + Math.floor(Math.random() * 1000),
-        label: clean,
-        prefix,
-        active: true,
-        custom: true,
-        personEq: (p, v) => `${p} hatte ${clean}: '${v}'.`,
-        personNeq: (p, v) => `${p} hatte NICHT ${clean}: '${v}'.`,
-        personOr: (p, v1, v2) => `${p} hatte bei ${clean} entweder '${v1}' oder '${v2}'.`,
-        personNeqPair: (p, v1, v2) => `${p} hatte bei ${clean} weder '${v1}' noch '${v2}'.`,
-        samePool: (p1, p2, v1, v2) => `${p1} und ${p2} hatten bei ${clean} '${v1}' und '${v2}' (Reihenfolge unbekannt).`,
-        eitherPerson: (p1, p2, v) => `Entweder ${p1} oder ${p2} hatte ${clean}: '${v}'.`,
-        subjectPhrase: (v) => `Die Person mit ${clean} '${v}'`,
-        hasPredicate: (v) => `hatte ${clean} '${v}'`,
-        notHasPredicate: (v) => `hatte NICHT ${clean} '${v}'`,
-        orPredicate: (v1, v2) => `hatte bei ${clean} entweder '${v1}' oder '${v2}'`,
-        culpritHint: (v) => `Entscheidendes Merkmal (${clean}): ${v}.`,
-      };
-    }
+  <main id="appRoot" style="max-width:780px;margin:0 auto;padding:1rem 1rem 6.5rem;"></main>
 
-    const DIFFICULTY_PROFILES = {
-      leicht: {
-        default_n: 3,
-        weights: {
-          PERSON_EQ: 3,
-          PERSON_NEQ: 4,
-          CROSS_EQ: 2,
-          PERSON_OR: 1,
-        },
-      },
-      mittel: {
-        default_n: 4,
-        weights: {
-          PERSON_EQ: 1,
-          PERSON_NEQ: 3,
-          CROSS_EQ: 4,
-          CROSS_NEQ: 2,
-          PERSON_OR: 2,
-          CROSS_OR: 2,
-          PERSON_NEQ_PAIR: 2,
-          EITHER_PERSON: 2,
-        },
-      },
-      schwer: {
-        default_n: 4,
-        weights: {
-          PERSON_NEQ: 3,
-          CROSS_EQ: 4,
-          CROSS_NEQ: 3,
-          PERSON_OR: 3,
-          CROSS_OR: 3,
-          PERSON_NEQ_PAIR: 3,
-          TWO_PERSONS_SAME_POOL: 3,
-          EITHER_PERSON: 3,
-        },
-      },
-    };
+  <div id="footerGate" class="footer-gate hidden"></div>
 
-    const UNARY_TYPES = new Set([
-      "PERSON_EQ",
-      "PERSON_NEQ",
-      "PERSON_OR",
-      "PERSON_NEQ_PAIR",
-      "TWO_PERSONS_SAME_POOL",
-      "EITHER_PERSON",
-    ]);
-    const CROSS_TYPES = new Set(["CROSS_EQ", "CROSS_NEQ", "CROSS_OR"]);
-
-    // Deterministischer PRNG (Mulberry32)
-    function createRng(seed) {
-      let a = (seed >>> 0) || 1;
-      return function () {
-        a |= 0;
-        a = (a + 0x6d2b79f5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-      };
-    }
-
-    function shuffle(arr, rng) {
-      const a = arr.slice();
-      for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(rng() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-      }
-      return a;
-    }
-
-    function popcount(x) {
-      x = x - ((x >> 1) & 0x55555555);
-      x = (x & 0x33333333) + ((x >> 2) & 0x33333333);
-      return (((x + (x >> 4)) & 0x0f0f0f0f) * 0x01010101) >> 24;
-    }
-
-    function lsbIndex(x) {
-      return 31 - Math.clz32(x & -x);
-    }
-
-    function satisfiesUnary(clue, perm) {
-      switch (clue.type) {
-        case "PERSON_EQ":
-          return perm[clue.p] === clue.v;
-        case "PERSON_NEQ":
-          return perm[clue.p] !== clue.v;
-        case "PERSON_OR":
-          return perm[clue.p] === clue.v1 || perm[clue.p] === clue.v2;
-        case "PERSON_NEQ_PAIR":
-          return perm[clue.p] !== clue.v1 && perm[clue.p] !== clue.v2;
-        case "TWO_PERSONS_SAME_POOL":
-          return (
-            (perm[clue.p1] === clue.v1 || perm[clue.p1] === clue.v2) &&
-            (perm[clue.p2] === clue.v1 || perm[clue.p2] === clue.v2)
-          );
-        case "EITHER_PERSON":
-          return perm[clue.p1] === clue.v || perm[clue.p2] === clue.v;
-        default:
-          return true;
-      }
-    }
-
-    function satisfiesCross(clue, permA, permB) {
-      const pIdx = permA.indexOf(clue.vA);
-      const vBActual = permB[pIdx];
-      if (clue.type === "CROSS_EQ") return vBActual === clue.vB;
-      if (clue.type === "CROSS_NEQ") return vBActual !== clue.vB;
-      if (clue.type === "CROSS_OR") return vBActual === clue.vB1 || vBActual === clue.vB2;
-      return true;
-    }
-
-    function satisfiesClue(clue, permsByCat) {
-      if (UNARY_TYPES.has(clue.type)) return satisfiesUnary(clue, permsByCat[clue.cat]);
-      return satisfiesCross(clue, permsByCat[clue.catA], permsByCat[clue.catB]);
-    }
-
-    // Bitmask-CSP-Solver + MRV-Backtracking (skaliert problemlos bis n=7+ und 5+ Kategorien)
-    function countSolutions(n, activeCatKeys, clues, limit = 2, mustViolate = null) {
-      const k = activeCatKeys.length;
-      const catToIdx = {};
-      for (let i = 0; i < k; i++) catToIdx[activeCatKeys[i]] = i;
-
-      const allMask = (1 << n) - 1;
-      const initDom = Array.from({ length: k }, () => new Int32Array(n).fill(allMask));
-
-      const propUnary = [];
-      const propCross = [];
-
-      // Statische Unary-Reduktionen direkt anwenden
-      for (const c of clues) {
-        if (UNARY_TYPES.has(c.type)) {
-          const ci = catToIdx[c.cat];
-          if (c.type === "PERSON_EQ") {
-            initDom[ci][c.p] &= 1 << c.v;
-          } else if (c.type === "PERSON_NEQ") {
-            initDom[ci][c.p] &= ~(1 << c.v);
-          } else if (c.type === "PERSON_OR") {
-            initDom[ci][c.p] &= (1 << c.v1) | (1 << c.v2);
-          } else if (c.type === "PERSON_NEQ_PAIR") {
-            initDom[ci][c.p] &= ~((1 << c.v1) | (1 << c.v2));
-          } else if (c.type === "TWO_PERSONS_SAME_POOL") {
-            const m = (1 << c.v1) | (1 << c.v2);
-            initDom[ci][c.p1] &= m;
-            initDom[ci][c.p2] &= m;
-            for (let q = 0; q < n; q++) {
-              if (q !== c.p1 && q !== c.p2) initDom[ci][q] &= ~m;
-            }
-          } else if (c.type === "EITHER_PERSON") {
-            const bit = 1 << c.v;
-            for (let q = 0; q < n; q++) {
-              if (q !== c.p1 && q !== c.p2) initDom[ci][q] &= ~bit;
-            }
-            propUnary.push({ ci, c });
-          }
-        } else {
-          propCross.push({
-            ciA: catToIdx[c.catA],
-            ciB: catToIdx[c.catB],
-            c,
-          });
-        }
-      }
-
-      // mustViolate vorab einschränken, falls möglich
-      if (mustViolate) {
-        if (mustViolate.type === "PERSON_EQ") {
-          initDom[catToIdx[mustViolate.cat]][mustViolate.p] &= ~(1 << mustViolate.v);
-        } else if (mustViolate.type === "PERSON_NEQ") {
-          initDom[catToIdx[mustViolate.cat]][mustViolate.p] &= 1 << mustViolate.v;
-        }
-      }
-
-      function propagate(dom) {
-        let changed = true;
-        while (changed) {
-          changed = false;
-
-          // AllDifferent pro Kategorie (Naked Singles + Hidden Singles)
-          for (let ci = 0; ci < k; ci++) {
-            const row = dom[ci];
-            let fixedMask = 0;
-            for (let p = 0; p < n; p++) {
-              const m = row[p];
-              if (m === 0) return false;
-              if ((m & (m - 1)) === 0) {
-                if (fixedMask & m) return false;
-                fixedMask |= m;
-              }
-            }
-            if (fixedMask !== 0) {
-              for (let p = 0; p < n; p++) {
-                const m = row[p];
-                if ((m & (m - 1)) !== 0) {
-                  const nm = m & ~fixedMask;
-                  if (nm === 0) return false;
-                  if (nm !== m) {
-                    row[p] = nm;
-                    changed = true;
-                  }
-                }
-              }
-            }
-            // Hidden Singles
-            for (let v = 0; v < n; v++) {
-              const bit = 1 << v;
-              let countV = 0;
-              let lastP = -1;
-              for (let p = 0; p < n; p++) {
-                if (row[p] & bit) {
-                  countV++;
-                  lastP = p;
-                  if (countV > 1) break;
-                }
-              }
-              if (countV === 0) return false;
-              if (countV === 1 && row[lastP] !== bit) {
-                row[lastP] = bit;
-                changed = true;
-              }
-            }
-          }
-
-          // EITHER_PERSON Propagation
-          for (let i = 0; i < propUnary.length; i++) {
-            const { ci, c } = propUnary[i];
-            const row = dom[ci];
-            const bit = 1 << c.v;
-            const has1 = (row[c.p1] & bit) !== 0;
-            const has2 = (row[c.p2] & bit) !== 0;
-            if (!has1 && !has2) return false;
-            if (!has1 && row[c.p2] !== bit) {
-              row[c.p2] = bit;
-              changed = true;
-            } else if (!has2 && row[c.p1] !== bit) {
-              row[c.p1] = bit;
-              changed = true;
-            }
-          }
-
-          // Cross-Clues Propagation
-          for (let i = 0; i < propCross.length; i++) {
-            const { ciA, ciB, c } = propCross[i];
-            const rowA = dom[ciA];
-            const rowB = dom[ciB];
-            const bitA = 1 << c.vA;
-
-            if (c.type === "CROSS_EQ") {
-              const bitB = 1 << c.vB;
-              for (let p = 0; p < n; p++) {
-                const mA = rowA[p];
-                const mB = rowB[p];
-                const canA = (mA & bitA) !== 0;
-                const canB = (mB & bitB) !== 0;
-                if (!canA && canB) {
-                  rowB[p] = mB & ~bitB;
-                  if (rowB[p] === 0) return false;
-                  changed = true;
-                } else if (canA && !canB) {
-                  rowA[p] = mA & ~bitA;
-                  if (rowA[p] === 0) return false;
-                  changed = true;
-                } else if (mA === bitA && mB !== bitB) {
-                  rowB[p] = bitB;
-                  changed = true;
-                } else if (mB === bitB && mA !== bitA) {
-                  rowA[p] = bitA;
-                  changed = true;
-                }
-              }
-            } else if (c.type === "CROSS_NEQ") {
-              const bitB = 1 << c.vB;
-              for (let p = 0; p < n; p++) {
-                if (rowA[p] === bitA && (rowB[p] & bitB)) {
-                  rowB[p] &= ~bitB;
-                  if (rowB[p] === 0) return false;
-                  changed = true;
-                }
-                if (rowB[p] === bitB && (rowA[p] & bitA)) {
-                  rowA[p] &= ~bitA;
-                  if (rowA[p] === 0) return false;
-                  changed = true;
-                }
-              }
-            } else if (c.type === "CROSS_OR") {
-              const maskB = (1 << c.vB1) | (1 << c.vB2);
-              for (let p = 0; p < n; p++) {
-                if (rowA[p] === bitA && (rowB[p] & ~maskB) !== 0) {
-                  rowB[p] &= maskB;
-                  if (rowB[p] === 0) return false;
-                  changed = true;
-                }
-                if ((rowB[p] & maskB) === 0 && (rowA[p] & bitA)) {
-                  rowA[p] &= ~bitA;
-                  if (rowA[p] === 0) return false;
-                  changed = true;
-                }
-              }
-            }
-          }
-        }
-        return true;
-      }
-
-      let count = 0;
-
-      function solve(dom) {
-        if (count >= limit) return;
-        if (!propagate(dom)) return;
-
-        // MRV: Zelle mit kleinster Domain > 1 suchen
-        let bestCi = -1;
-        let bestP = -1;
-        let bestSize = 999;
-
-        for (let ci = 0; ci < k; ci++) {
-          const row = dom[ci];
-          for (let p = 0; p < n; p++) {
-            const m = row[p];
-            if ((m & (m - 1)) !== 0) {
-              const sz = popcount(m);
-              if (sz < bestSize) {
-                bestSize = sz;
-                bestCi = ci;
-                bestP = p;
-                if (sz === 2) break;
-              }
-            }
-          }
-          if (bestSize === 2) break;
-        }
-
-        if (bestCi === -1) {
-          // Vollständige Lösung gefunden
-          if (mustViolate) {
-            const permsByCat = {};
-            for (let ci = 0; ci < k; ci++) {
-              const arr = new Array(n);
-              for (let p = 0; p < n; p++) arr[p] = lsbIndex(dom[ci][p]);
-              permsByCat[activeCatKeys[ci]] = arr;
-            }
-            if (satisfiesClue(mustViolate, permsByCat)) return;
-          }
-          count += 1;
-          return;
-        }
-
-        let mask = dom[bestCi][bestP];
-        while (mask !== 0 && count < limit) {
-          const bit = mask & -mask;
-          mask ^= bit;
-          const nextDom = dom.map((row) => row.slice());
-          nextDom[bestCi][bestP] = bit;
-          solve(nextDom);
-        }
-      }
-
-      solve(initDom);
-      return count;
-    }
-
-    function buildCandidateClues(n, activeCatKeys, truePerms, culpritIdx, culpritCat, rng) {
-      const clues = [];
-
-      // Unary-Hinweise pro Kategorie
-      for (const cat of activeCatKeys) {
-        const perm = truePerms[cat];
-        for (let p = 0; p < n; p++) {
-          const vTrue = perm[p];
-          if (!(p === culpritIdx && cat === culpritCat)) {
-            clues.push({ type: "PERSON_EQ", cat, p, v: vTrue });
-          }
-
-          const wrong = [];
-          for (let v = 0; v < n; v++) if (v !== vTrue) wrong.push(v);
-
-          for (const v of wrong) {
-            clues.push({ type: "PERSON_NEQ", cat, p, v });
-            const pair = shuffle([vTrue, v], rng);
-            clues.push({ type: "PERSON_OR", cat, p, v1: pair[0], v2: pair[1] });
-          }
-          for (let i = 0; i < wrong.length; i++) {
-            for (let j = i + 1; j < wrong.length; j++) {
-              clues.push({ type: "PERSON_NEQ_PAIR", cat, p, v1: wrong[i], v2: wrong[j] });
-            }
-          }
-        }
-
-        for (let p1 = 0; p1 < n; p1++) {
-          for (let p2 = p1 + 1; p2 < n; p2++) {
-            const vPair = shuffle([perm[p1], perm[p2]], rng);
-            clues.push({ type: "TWO_PERSONS_SAME_POOL", cat, p1, p2, v1: vPair[0], v2: vPair[1] });
-
-            const pPair = shuffle([p1, p2], rng);
-            clues.push({ type: "EITHER_PERSON", cat, p1: pPair[0], p2: pPair[1], v: perm[p1] });
-          }
-        }
-      }
-
-      // Cross-Hinweise zwischen je zwei aktiven Kategorien
-      for (let i = 0; i < activeCatKeys.length; i++) {
-        for (let j = i + 1; j < activeCatKeys.length; j++) {
-          const catA = activeCatKeys[i];
-          const catB = activeCatKeys[j];
-          const permA = truePerms[catA];
-          const permB = truePerms[catB];
-
-          for (let p = 0; p < n; p++) {
-            const vA = permA[p];
-            const vB = permB[p];
-            clues.push({ type: "CROSS_EQ", catA, vA, catB, vB });
-
-            const wrongB = [];
-            for (let v = 0; v < n; v++) if (v !== vB) wrongB.push(v);
-
-            for (const wb of wrongB) {
-              clues.push({ type: "CROSS_NEQ", catA, vA, catB, vB: wb });
-              const pairB = shuffle([vB, wb], rng);
-              clues.push({ type: "CROSS_OR", catA, vA, catB, vB1: pairB[0], vB2: pairB[1] });
-            }
-          }
-        }
-      }
-
-      return clues;
-    }
-
-    function clueKey(c) {
-      return JSON.stringify(c);
-    }
-
-    function getCategoryByKey(key) {
-      return state.categories.find((c) => c.key === key);
-    }
-
-    function renderClueTemplate(c) {
-      const pNames = state.slots.personen;
-      if (UNARY_TYPES.has(c.type)) {
-        const cat = getCategoryByKey(c.cat);
-        const vals = state.slots[c.cat];
-        if (!cat || !vals) return c.type;
-        switch (c.type) {
-          case "PERSON_EQ":
-            return cat.personEq(pNames[c.p], vals[c.v]);
-          case "PERSON_NEQ":
-            return cat.personNeq(pNames[c.p], vals[c.v]);
-          case "PERSON_OR":
-            return cat.personOr(pNames[c.p], vals[c.v1], vals[c.v2]);
-          case "PERSON_NEQ_PAIR":
-            return cat.personNeqPair(pNames[c.p], vals[c.v1], vals[c.v2]);
-          case "TWO_PERSONS_SAME_POOL":
-            return cat.samePool(pNames[c.p1], pNames[c.p2], vals[c.v1], vals[c.v2]);
-          case "EITHER_PERSON":
-            return cat.eitherPerson(pNames[c.p1], pNames[c.p2], vals[c.v]);
-        }
-      } else {
-        const catA = getCategoryByKey(c.catA);
-        const catB = getCategoryByKey(c.catB);
-        const valsA = state.slots[c.catA];
-        const valsB = state.slots[c.catB];
-        if (!catA || !catB || !valsA || !valsB) return c.type;
-        const subj = catA.subjectPhrase(valsA[c.vA]);
-        if (c.type === "CROSS_EQ") return `${subj} ${catB.hasPredicate(valsB[c.vB])}.`;
-        if (c.type === "CROSS_NEQ") return `${subj} ${catB.notHasPredicate(valsB[c.vB])}.`;
-        if (c.type === "CROSS_OR") return `${subj} ${catB.orPredicate(valsB[c.vB1], valsB[c.vB2])}.`;
-      }
-      return c.type;
-    }
-
-    function clueTypeLabel(c) {
-      if (UNARY_TYPES.has(c.type)) {
-        const cat = getCategoryByKey(c.cat);
-        return `${c.type} (${cat ? cat.label : c.cat})`;
-      }
-      const catA = getCategoryByKey(c.catA);
-      const catB = getCategoryByKey(c.catB);
-      return `${c.type} (${catA ? catA.label : c.catA} ↔ ${catB ? catB.label : c.catB})`;
-    }
-
-    function weightedSampleWithoutReplacement(pool, weightsMap, rng) {
-      const remaining = pool.slice();
-      const ordered = [];
-      while (remaining.length > 0) {
-        let total = 0;
-        for (const c of remaining) total += weightsMap[c.type] || 0;
-        let r = rng() * total;
-        let chosenIdx = remaining.length - 1;
-        for (let i = 0; i < remaining.length; i++) {
-          r -= weightsMap[remaining[i].type] || 0;
-          if (r <= 0) {
-            chosenIdx = i;
-            break;
-          }
-        }
-        ordered.push(remaining[chosenIdx]);
-        remaining.splice(chosenIdx, 1);
-      }
-      return ordered;
-    }
-
-    // =========================================================================
-    // 2. App-Zustand & UI-Logik
-    // =========================================================================
-    const state = {
-      difficulty: "leicht",
-      n: 3,
-      seed: 42,
-      culpritModePref: "random",
-      culpritIdx: 0,
-      culpritCat: "orte",
-      categories: DEFAULT_CATEGORIES,
-      truePerms: {},
-      slots: {},
-      allCandidates: [],
-      selectedClues: [],
-      showSolution: true,
-    };
-
-    function getActiveCategories() {
-      return state.categories.filter((c) => c.active);
-    }
-
-    function ensureSlots(resetExisting = false) {
-      const n = state.n;
-      if (resetExisting || !state.slots.personen || state.slots.personen.length !== n) {
-        state.slots.personen = Array.from({ length: n }, (_, i) => `VERDÄCHTIGE_R_${i + 1}`);
-      }
-      for (const cat of state.categories) {
-        if (resetExisting || !state.slots[cat.key] || state.slots[cat.key].length !== n) {
-          state.slots[cat.key] = Array.from({ length: n }, (_, i) => `${cat.prefix}_${i + 1}`);
-        }
-      }
-    }
-
-    function generateNewPuzzle(preserveSlots = false) {
-      const profile = DIFFICULTY_PROFILES[state.difficulty];
-      const n = state.n;
-      const activeCats = getActiveCategories();
-      const activeKeys = activeCats.map((c) => c.key);
-
-      const seedVal = state.seed !== null && state.seed !== "" ? Number(state.seed) : Math.floor(Math.random() * 1000000);
-      const rng = createRng(seedVal);
-
-      ensureSlots(!preserveSlots);
-
-      const base = Array.from({ length: n }, (_, i) => i);
-      state.truePerms = {};
-      for (const key of activeKeys) {
-        state.truePerms[key] = shuffle(base, rng);
-      }
-
-      state.culpritIdx = Math.floor(rng() * n);
-      if (state.culpritModePref === "random" || !activeKeys.includes(state.culpritModePref)) {
-        state.culpritCat = activeKeys[Math.floor(rng() * activeKeys.length)];
-      } else {
-        state.culpritCat = state.culpritModePref;
-      }
-
-      const allClues = buildCandidateClues(n, activeKeys, state.truePerms, state.culpritIdx, state.culpritCat, rng);
-      state.allCandidates = allClues;
-
-      const weightsMap = profile.weights;
-      const pool = allClues.filter((c) => (weightsMap[c.type] || 0) > 0);
-      const ordered = weightedSampleWithoutReplacement(pool, weightsMap, rng);
-
-      let selected = [];
-      for (const clue of ordered) {
-        selected.push(clue);
-        if (selected.length >= n * activeKeys.length && countSolutions(n, activeKeys, selected, 2) === 1) {
-          break;
-        }
-      }
-      if (countSolutions(n, activeKeys, selected, 2) !== 1) {
-        // Fallback falls obige Schwelle noch nicht erreicht wurde
-        for (const clue of ordered) {
-          if (!selected.includes(clue)) {
-            selected.push(clue);
-            if (countSolutions(n, activeKeys, selected, 2) === 1) break;
-          }
-        }
-      }
-
-      // Pruning-Durchlauf
-      selected = shuffle(selected, rng);
-      for (let i = selected.length - 1; i >= 0; i--) {
-        const trial = selected.slice(0, i).concat(selected.slice(i + 1));
-        if (countSolutions(n, activeKeys, trial, 2) === 1) {
-          selected = trial;
-        }
-      }
-
-      state.selectedClues = selected;
-      renderAll();
-    }
-
-    function pruneCurrentClues() {
-      const activeKeys = getActiveCategories().map((c) => c.key);
-      let selected = state.selectedClues.slice();
-      if (countSolutions(state.n, activeKeys, selected, 2) !== 1) return;
-      for (let i = selected.length - 1; i >= 0; i--) {
-        const trial = selected.slice(0, i).concat(selected.slice(i + 1));
-        if (countSolutions(state.n, activeKeys, trial, 2) === 1) {
-          selected = trial;
-        }
-      }
-      state.selectedClues = selected;
-      renderAll();
-    }
-
-    function computeRedundantIndices() {
-      const activeKeys = getActiveCategories().map((c) => c.key);
-      const redundant = new Set();
-      if (countSolutions(state.n, activeKeys, state.selectedClues, 2) !== 1) return redundant;
-      state.selectedClues.forEach((_, i) => {
-        const trial = state.selectedClues.slice(0, i).concat(state.selectedClues.slice(i + 1));
-        if (countSolutions(state.n, activeKeys, trial, 2) === 1) redundant.add(i);
-      });
-      return redundant;
-    }
-
-    function hasSpoilerViolation() {
-      return state.selectedClues.some(
-        (c) => c.type === "PERSON_EQ" && c.cat === state.culpritCat && c.p === state.culpritIdx
-      );
-    }
-
-    function buildBlueprint() {
-      const activeCats = getActiveCategories();
-      const culpritCatObj = getCategoryByKey(state.culpritCat);
-      const culpritVal = state.slots[state.culpritCat][state.truePerms[state.culpritCat][state.culpritIdx]];
-      const taeterHinweis = culpritCatObj.culpritHint(culpritVal);
-
-      const slotsOut = { personen: state.slots.personen.slice() };
-      for (const cat of activeCats) {
-        slotsOut[cat.key] = state.slots[cat.key].slice();
-      }
-
-      const tabelle = Array.from({ length: state.n }, (_, i) => {
-        const row = { person: state.slots.personen[i] };
-        for (const cat of activeCats) {
-          row[cat.key] = state.slots[cat.key][state.truePerms[cat.key][i]];
-        }
-        return row;
-      });
-
-      return {
-        schwierigkeit: state.difficulty,
-        anzahl_verdaechtige: state.n,
-        aktive_kategorien: activeCats.map((c) => ({ key: c.key, label: c.label })),
-        slots: slotsOut,
-        hinweise_template: state.selectedClues.map((c, idx) => ({
-          id: idx + 1,
-          typ: c.type,
-          logik: renderClueTemplate(c),
-        })),
-        taeter_hinweis: taeterHinweis,
-        loesung: {
-          taeter: state.slots.personen[state.culpritIdx],
-          tabelle,
-        },
-      };
-    }
-
-    function setBadge(el, text, tone) {
-      el.textContent = text;
-      el.className = "text-xs font-medium px-2.5 py-1 rounded-full border";
-      if (tone === "ok") {
-        el.style.borderColor = "var(--success)";
-        el.style.color = "var(--success)";
-      } else if (tone === "warn") {
-        el.style.borderColor = "var(--warning)";
-        el.style.color = "var(--warning)";
-      } else {
-        el.style.borderColor = "var(--error)";
-        el.style.color = "var(--error)";
-      }
-    }
-
-    function renderStatus() {
-      const activeKeys = getActiveCategories().map((c) => c.key);
-      const solCount = countSolutions(state.n, activeKeys, state.selectedClues, 2);
-      const uText = document.getElementById("status-uniqueness");
-      const uBadge = document.getElementById("badge-uniqueness");
-      if (solCount === 1) {
-        uText.textContent = "Exakt 1 Lösung";
-        setBadge(uBadge, "Eindeutig", "ok");
-      } else if (solCount === 0) {
-        uText.textContent = "0 Lösungen (Widerspruch)";
-        setBadge(uBadge, "Ungültig", "err");
-      } else {
-        uText.textContent = "2+ Lösungen (Mehrdeutig)";
-        setBadge(uBadge, "Mehrdeutig", "warn");
-      }
-
-      const redundant = computeRedundantIndices();
-      const mText = document.getElementById("status-minimality");
-      const mBadge = document.getElementById("badge-minimality");
-      if (solCount !== 1) {
-        mText.textContent = "Wartet auf Eindeutigkeit";
-        setBadge(mBadge, "Offen", "warn");
-      } else if (redundant.size === 0) {
-        mText.textContent = "Keine Füllsätze";
-        setBadge(mBadge, "Minimal", "ok");
-      } else {
-        mText.textContent = `${redundant.size} überflüssige(r) Hinweis(e)`;
-        setBadge(mBadge, "Prunebar", "warn");
-      }
-
-      const spoiler = hasSpoilerViolation();
-      const aText = document.getElementById("status-antispoiler");
-      const aBadge = document.getElementById("badge-antispoiler");
-      const catObj = getCategoryByKey(state.culpritCat);
-      if (!spoiler) {
-        aText.textContent = `${catObj ? catObj.label : state.culpritCat} geschützt`;
-        setBadge(aBadge, "Aktiv", "ok");
-      } else {
-        aText.textContent = "Direkter Täter-Hinweis aktiv!";
-        setBadge(aBadge, "Spoiler", "err");
-      }
-
-      return redundant;
-    }
-
-    function renderModeSelector() {
-      const sel = document.getElementById("cfg-mode");
-      const activeCats = getActiveCategories();
-      const prev = state.culpritModePref;
-      sel.innerHTML = '<option value="random">Zufällig</option>';
-      for (const cat of activeCats) {
-        const opt = document.createElement("option");
-        opt.value = cat.key;
-        opt.textContent = cat.label;
-        sel.appendChild(opt);
-      }
-      sel.value = prev === "random" || activeCats.some((c) => c.key === prev) ? prev : "random";
-      state.culpritModePref = sel.value;
-    }
-
-    function renderCategoriesEditor() {
-      const container = document.getElementById("categories-list");
-      container.innerHTML = "";
-      const activeCount = getActiveCategories().length;
-
-      state.categories.forEach((cat) => {
-        const row = document.createElement("label");
-        row.className = "flex items-center justify-between gap-2 p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer text-xs";
-
-        const left = document.createElement("div");
-        left.className = "flex items-center gap-2";
-
-        const cb = document.createElement("input");
-        cb.type = "checkbox";
-        cb.checked = cat.active;
-        cb.disabled = cat.active && activeCount <= 2;
-        cb.className = "accent-[var(--primary)]";
-        cb.addEventListener("change", () => {
-          cat.active = cb.checked;
-          renderModeSelector();
-          generateNewPuzzle(true);
-        });
-
-        const lbl = document.createElement("span");
-        lbl.className = "font-medium text-[var(--foreground)]";
-        lbl.textContent = cat.label;
-
-        left.appendChild(cb);
-        left.appendChild(lbl);
-
-        const right = document.createElement("span");
-        right.className = "font-mono text-[var(--muted-foreground)]";
-        right.textContent = `${cat.prefix}_1..${state.n}`;
-
-        row.appendChild(left);
-        row.appendChild(right);
-        container.appendChild(row);
-      });
-    }
-
-    function renderSlotsEditor() {
-      const container = document.getElementById("slots-editor");
-      container.innerHTML = "";
-      const groups = [
-        { key: "personen", label: "Verdächtige" },
-        ...getActiveCategories().map((c) => ({ key: c.key, label: c.label })),
-      ];
-
-      for (const g of groups) {
-        const wrap = document.createElement("div");
-        wrap.className = "space-y-1.5";
-        const title = document.createElement("div");
-        title.className = "text-xs font-medium text-[var(--muted-foreground)]";
-        title.textContent = g.label;
-        wrap.appendChild(title);
-
-        const grid = document.createElement("div");
-        grid.className = "grid grid-cols-1 gap-1.5";
-        state.slots[g.key].forEach((val, idx) => {
-          const input = document.createElement("input");
-          input.type = "text";
-          input.value = val;
-          input.className = "w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-2.5 py-1.5 text-xs";
-          input.addEventListener("input", (e) => {
-            state.slots[g.key][idx] = e.target.value || `${g.key.toUpperCase()}_${idx + 1}`;
-            renderCluesAndOutput();
-          });
-          grid.appendChild(input);
-        });
-        wrap.appendChild(grid);
-        container.appendChild(wrap);
-      }
-    }
-
-    function renderCluesAndOutput() {
-      const redundant = renderStatus();
-      const blueprint = buildBlueprint();
-      const activeCats = getActiveCategories();
-
-      document.getElementById("clue-count").textContent = String(state.selectedClues.length);
-      document.getElementById("taeter-hinweis-box").textContent = blueprint.taeter_hinweis;
-
-      const list = document.getElementById("clue-list");
-      list.innerHTML = "";
-      state.selectedClues.forEach((c, idx) => {
-        const li = document.createElement("li");
-        li.className = "flex items-start justify-between gap-3 p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)]";
-
-        const left = document.createElement("div");
-        left.className = "space-y-1 min-w-0";
-
-        const meta = document.createElement("div");
-        meta.className = "flex items-center gap-2 flex-wrap";
-
-        const num = document.createElement("span");
-        num.className = "text-xs font-mono font-semibold text-[var(--muted-foreground)]";
-        num.textContent = `#${idx + 1}`;
-
-        const badge = document.createElement("span");
-        badge.className = "text-xs font-mono px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)]";
-        badge.textContent = clueTypeLabel(c);
-
-        meta.appendChild(num);
-        meta.appendChild(badge);
-
-        if (redundant.has(idx)) {
-          const rBadge = document.createElement("span");
-          rBadge.className = "text-xs px-2 py-0.5 rounded border";
-          rBadge.style.borderColor = "var(--warning)";
-          rBadge.style.color = "var(--warning)";
-          rBadge.textContent = "Redundant";
-          meta.appendChild(rBadge);
-        }
-
-        const text = document.createElement("div");
-        text.className = "text-xs text-[var(--foreground)]";
-        text.textContent = renderClueTemplate(c);
-
-        left.appendChild(meta);
-        left.appendChild(text);
-
-        const delBtn = document.createElement("button");
-        delBtn.type = "button";
-        delBtn.textContent = "Entfernen";
-        delBtn.className = "text-xs px-2 py-1 rounded border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer shrink-0";
-        delBtn.addEventListener("click", () => {
-          state.selectedClues.splice(idx, 1);
-          renderCluesAndOutput();
-        });
-
-        li.appendChild(left);
-        li.appendChild(delBtn);
-        list.appendChild(li);
-      });
-
-      // Kandidaten-Dropdown zum Hinzufügen
-      const activeKeys = new Set(state.selectedClues.map(clueKey));
-      const remaining = state.allCandidates.filter((c) => !activeKeys.has(clueKey(c)));
-      const sel = document.getElementById("add-clue-select");
-      sel.innerHTML = "";
-      remaining.forEach((c, idx) => {
-        const opt = document.createElement("option");
-        opt.value = String(idx);
-        opt.textContent = `[${clueTypeLabel(c)}] ${renderClueTemplate(c)}`;
-        sel.appendChild(opt);
-      });
-      sel.dataset.remaining = JSON.stringify(remaining);
-
-      // Lösungstabelle (dynamische Spalten!)
-      const thead = document.getElementById("solution-thead");
-      thead.innerHTML = `
-        <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
-          <th class="py-2 pr-3 font-medium">Verdächtige*r</th>
-          ${activeCats.map((cat) => `<th class="py-2 px-3 font-medium">${escapeHtml(cat.label)}</th>`).join("")}
-          <th class="py-2 pl-3 font-medium">Rolle</th>
-        </tr>
-      `;
-
-      const tbody = document.getElementById("solution-tbody");
-      tbody.innerHTML = "";
-      blueprint.loesung.tabelle.forEach((row, i) => {
-        const tr = document.createElement("tr");
-        const isCulprit = i === state.culpritIdx;
-        tr.innerHTML = `
-          <td class="py-2 pr-3 font-medium text-[var(--foreground)]">${escapeHtml(row.person)}</td>
-          ${activeCats.map((cat) => `<td class="py-2 px-3 text-[var(--foreground)]">${escapeHtml(row[cat.key])}</td>`).join("")}
-          <td class="py-2 pl-3">
-            ${
-              isCulprit
-                ? '<span class="text-xs font-semibold px-2 py-0.5 rounded-full border" style="border-color:var(--primary);color:var(--primary)">Täter*in</span>'
-                : '<span class="text-xs text-[var(--muted-foreground)]">Unschuldig</span>'
-            }
-          </td>
-        `;
-        tbody.appendChild(tr);
-      });
-
-      // Blueprint JSON
-      document.getElementById("json-output").textContent = JSON.stringify(blueprint, null, 2);
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replaceAll("&", "&amp;")
-        .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;");
-    }
-
-    function renderAll() {
-      renderModeSelector();
-      renderCategoriesEditor();
-      renderSlotsEditor();
-      renderCluesAndOutput();
-    }
-
-    // Event-Listener
-    document.getElementById("cfg-difficulty").addEventListener("change", (e) => {
-      state.difficulty = e.target.value;
-      const defN = DIFFICULTY_PROFILES[state.difficulty].default_n;
-      state.n = defN;
-      document.getElementById("cfg-n").value = String(defN);
-      generateNewPuzzle(false);
-    });
-
-    document.getElementById("cfg-n").addEventListener("change", (e) => {
-      state.n = Number(e.target.value);
-      generateNewPuzzle(false);
-    });
-
-    document.getElementById("cfg-mode").addEventListener("change", (e) => {
-      state.culpritModePref = e.target.value;
-      generateNewPuzzle(true);
-    });
-
-    document.getElementById("cfg-seed").addEventListener("change", (e) => {
-      state.seed = e.target.value === "" ? null : Number(e.target.value);
-    });
-
-    document.getElementById("btn-seed-random").addEventListener("click", () => {
-      const s = Math.floor(Math.random() * 100000);
-      state.seed = s;
-      document.getElementById("cfg-seed").value = String(s);
-      generateNewPuzzle(true);
-    });
-
-    document.getElementById("btn-generate").addEventListener("click", () => {
-      const seedInput = document.getElementById("cfg-seed").value;
-      state.seed = seedInput === "" ? null : Number(seedInput);
-      generateNewPuzzle(true);
-    });
-
-    document.getElementById("btn-prune").addEventListener("click", pruneCurrentClues);
-
-    document.getElementById("btn-add-category").addEventListener("click", () => {
-      const input = document.getElementById("custom-cat-name");
-      const name = input.value.trim();
-      if (!name) return;
-      const cat = makeCustomCategory(name);
-      state.categories.push(cat);
-      input.value = "";
-      ensureSlots(false);
-      generateNewPuzzle(true);
-    });
-
-    document.getElementById("btn-reset-slots").addEventListener("click", () => {
-      ensureSlots(true);
-      renderAll();
-    });
-
-    document.getElementById("btn-add-clue").addEventListener("click", () => {
-      const sel = document.getElementById("add-clue-select");
-      const remaining = JSON.parse(sel.dataset.remaining || "[]");
-      const chosen = remaining[Number(sel.value)];
-      if (chosen) {
-        state.selectedClues.push(chosen);
-        renderCluesAndOutput();
-      }
-    });
-
-    document.getElementById("btn-toggle-solution").addEventListener("click", (e) => {
-      state.showSolution = !state.showSolution;
-      document.getElementById("solution-container").classList.toggle("hidden", !state.showSolution);
-      e.target.textContent = state.showSolution ? "Ausblenden" : "Anzeigen";
-    });
-
-    document.getElementById("btn-copy-json").addEventListener("click", async () => {
-      const txt = document.getElementById("json-output").textContent;
-      try {
-        await navigator.clipboard.writeText(txt);
-        const fb = document.getElementById("copy-feedback");
-        fb.classList.remove("hidden");
-        setTimeout(() => fb.classList.add("hidden"), 1800);
-      } catch (_) {}
-    });
-
-    document.getElementById("btn-download-json").addEventListener("click", () => {
-      const txt = document.getElementById("json-output").textContent;
-      const blob = new Blob([txt], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `raetsel_${state.difficulty}_n${state.n}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
-    const GEMINI_MODEL_CONFIG = {
-      "gemini-3.5-flash-lite": {
-        freeTier: true,
-        levels: ["MINIMAL", "LOW", "MEDIUM", "HIGH"],
-        fallbackForMinimal: "MINIMAL",
-      },
-      "gemini-4-hydrogen": {
-        freeTier: true,
-        levels: ["LOW", "MEDIUM", "HIGH", "XHIGH"],
-        fallbackForMinimal: "LOW",
-      },
-      "gemini-3.8-flash": {
-        freeTier: true,
-        levels: ["LOW", "MEDIUM", "HIGH"],
-        fallbackForMinimal: "LOW",
-      },
-      "gemini-4-neon": {
-        freeTier: false,
-        levels: ["LOW", "MEDIUM", "HIGH", "XHIGH"],
-        fallbackForMinimal: "LOW",
-      },
-    };
-
-    const FREE_TIER_FALLBACK_ORDER = [
-      "gemini-3.5-flash-lite",
-      "gemini-3.8-flash",
-      "gemini-4-hydrogen",
-    ];
-
-    function sanitizeErrorText(str) {
-      return String(str || "")
-        .replace(/([?&]key=)[^&\s"']+/gi, "$1***")
-        .replace(/AIza[0-9A-Za-z_-]{10,}/g, "AIza***");
-    }
-
-    function buildStoryPrompt() {
-      const blueprint = buildBlueprint();
-      const alter = document.getElementById("story-age").value || "8–10";
-      const thema = document.getElementById("story-theme").value.trim();
-      const detailed = document.getElementById("story-detailed-explanation").checked;
-
-      const step5 = detailed
-        ? '5. Füge ganz am Ende (getrennt durch "---") die Lösungstabelle aus `loesung` und eine kindgerechte Schritt-für-Schritt-Erklärung hinzu (nutze die vorgegebene Lösung direkt, ohne alle Möglichkeiten neu durchzurechnen).'
-        : '5. Füge ganz am Ende (getrennt durch "---") die Lösungstabelle aus `loesung` und eine kurze, kindgerechte Zusammenfassung (3–4 Sätze) hinzu. WICHTIG: Die Lösung im JSON ist bereits mathematisch bewiesen — rechne das Rätsel NICHT neu durch und prüfe keine Permutationen, sondern übertrage die Platzhalter 1:1.';
-
-      let prompt = `Du bist ein Kinderbuch-Autor für spannende, gewaltfreie Detektiv-Rätsel (Zielgruppe: ${alter} Jahre).
-Du erhältst ein mathematisch geprüftes Rätsel-JSON mit Platzhaltern und logischen Hinweisen.
-
-DEINE AUFGABE:
-1. Erfinde ein kindgerechtes Setting (z. B. verschwundener Kuchen im Zoo, geklauter Pokal beim Schulfest) und erstelle ein 1:1-Mapping für alle Platzhalter in \`slots\`.
-2. Schreibe eine kurze Einleitung (max. 4 Sätze) und stelle alle Verdächtigen und alle aktiven Indizienkategorien (\`aktive_kategorien\`) als übersichtliche Liste vor.
-3. Formuliere JEDEN Eintrag aus \`hinweise_template\` als genau einen nummerierten, atmosphärischen Hinweis-Satz um.
-4. Baue \`taeter_hinweis\` als abschließendes Beweisstück ein ("Wer war es?").
-${step5}
-
-STRENGE LOGIK-REGELN (NICHT VERLETZEN):
-- Verändere niemals die Wahrheitswerte oder Verneinungen ("NICHT" / "weder ... noch" muss eindeutig verneint bleiben, kein "wahrscheinlich" oder "kaum").
-- Erwähne in einem Hinweis-Satz KEINE weiteren Personen, Orte, Gegenstände oder Kategorien aus den Listen, die in der jeweiligen JSON-Vorlage nicht vorkommen.
-- Verwende überall exakt dieselben Namen und Begriffe wie in der Eingangsliste (keine Synonyme).
-- Füge keine eigenen zusätzlichen Indizien in der Einleitung hinzu.
-
-HIER IST DAS RÄTSEL-JSON:
-${JSON.stringify(blueprint)}
-`;
-      if (thema) {
-        prompt += `\nWUNSCH-THEMA FÜR DAS SETTING:\n${thema}\n`;
-      }
-      return prompt;
-    }
-
-    function buildGeminiPayload(model, prompt, thinkingMode, includeThoughts) {
-      const cfg = GEMINI_MODEL_CONFIG[model] || {
-        freeTier: true,
-        levels: ["LOW", "MEDIUM", "HIGH"],
-        fallbackForMinimal: "LOW",
-      };
-
-      const generationConfig = {
-        maxOutputTokens: 16384,
-      };
-
-      let resolvedLevel = null;
-      let mappedNote = null;
-
-      if (thinkingMode === "minimal") {
-        resolvedLevel = cfg.fallbackForMinimal;
-        if (resolvedLevel !== "MINIMAL") {
-          mappedNote = `${model} unterstützt kein MINIMAL -> automatisch auf ${resolvedLevel} umgestellt`;
-        }
-      } else if (thinkingMode === "low" || thinkingMode === "medium" || thinkingMode === "high") {
-        resolvedLevel = thinkingMode.toUpperCase();
-      }
-
-      if (resolvedLevel || includeThoughts) {
-        generationConfig.thinkingConfig = {};
-        if (resolvedLevel) {
-          generationConfig.thinkingConfig.thinkingLevel = resolvedLevel;
-        }
-        if (includeThoughts) {
-          generationConfig.thinkingConfig.includeThoughts = true;
-        }
-      }
-
-      return {
-        payload: {
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig,
-        },
-        resolvedLevel,
-        mappedNote,
-      };
-    }
-
-    function diagnoseGeminiError({ status = 0, message = "", code = "", finishReason = "", model = "", transport = "sse" }) {
-      const cleanMsg = sanitizeErrorText(message);
-      const lower = cleanMsg.toLowerCase();
-
-      if (code === "USER_ABORT") {
-        return {
-          title: "Manuell abgebrochen",
-          advice: "Die Anfrage wurde von dir gestoppt.",
-          retryable: false,
-        };
-      }
-      if (code === "CONNECT_TIMEOUT") {
-        return {
-          title: `Keine erste Antwort von ${model} (Connect/Thinking-Timeout)`,
-          advice:
-            "Der Gemini-Server hat innerhalb des Watchdog-Limits kein erstes Byte geliefert (häufig bei hoher Thinking-Stufe oder Free-Tier-Stau). Empfehlung: 'gemini-3.5-flash-lite' mit 'Ultraschnell' oder Übertragungsmodus 'Standard-Request (ohne Stream)' wählen.",
-          retryable: true,
-        };
-      }
-      if (code === "STALL_TIMEOUT") {
-        return {
-          title: `Stream von ${model} ist eingefroren (Inaktivitäts-Timeout)`,
-          advice:
-            "Die Verbindung ist mitten in der Antwort eingeschlafen (kein neuer Chunk innerhalb des Timeouts). Empfehlung: 'Standard-Request (ohne Stream)' nutzen oder 'gemini-3.5-flash-lite' wählen.",
-          retryable: true,
-        };
-      }
-      if (code === "TOTAL_TIMEOUT") {
-        return {
-          title: `Gesamt-Zeitlimit überschritten (${model})`,
-          advice:
-            "Die Generierung dauerte zu lange. Deaktiviere 'Ausführliche Schritt-für-Schritt-Lösung' oder wechsle auf 'gemini-3.5-flash-lite' + 'Ultraschnell'.",
-          retryable: true,
-        };
-      }
-      if (status === 429) {
-        return {
-          title: "Free-Tier Rate-Limit erreicht (HTTP 429)",
-          advice:
-            "Zu viele Anfragen oder Tokens pro Minute/Tag für dieses Modell im Free Tier. Warte 30–60 Sekunden oder wechsle auf 'gemini-3.5-flash-lite'.",
-          retryable: true,
-        };
-      }
-      if (status === 500 || status === 502 || status === 503 || status === 504) {
-        return {
-          title: `Google-Server vorübergehend überlastet (HTTP ${status})`,
-          advice:
-            "Kurzfristiger Engpass auf den Gemini-Servern. Ein Auto-Fallback oder erneuter Versuch in wenigen Sekunden behebt dies meist.",
-          retryable: true,
-        };
-      }
-      if (status === 401 || status === 403) {
-        const paidHint =
-          model === "gemini-4-neon"
-            ? " Hinweis: 'gemini-4-neon' ist nicht im kostenlosen Free Tier verfügbar."
-            : "";
-        return {
-          title: `Zugriff verweigert (HTTP ${status})`,
-          advice: `API Key ungültig, widerrufen oder für dieses Modell nicht freigeschaltet.${paidHint} Prüfe deinen Key unter aistudio.google.com/apikey.`,
-          retryable: false,
-        };
-      }
-      if (status === 404) {
-        return {
-          title: `Modell '${model}' nicht gefunden (HTTP 404)`,
-          advice: "Diese Modell-ID steht für deinen Key oder Endpunkt nicht zur Verfügung. Wähle 'gemini-3.5-flash-lite' oder 'gemini-4-hydrogen'.",
-          retryable: false,
-        };
-      }
-      if (status === 400) {
-        return {
-          title: "Ungültige Anfrage / Parameter (HTTP 400)",
-          advice: `Die API hat die Anfrage abgelehnt (${cleanMsg || "Bad Request"}). Prüfe das API-Key-Format und die Modell-Einstellungen.`,
-          retryable: false,
-        };
-      }
-      if (finishReason === "MAX_TOKENS") {
-        return {
-          title: "Token-Limit erreicht (MAX_TOKENS)",
-          advice:
-            "Denkprozess und Text haben das Token-Budget ausgeschöpft. Reduziere die Denkzeit auf 'Ultraschnell' / 'Schnell' oder deaktiviere die ausführliche Lösung.",
-          retryable: false,
-        };
-      }
-      if (finishReason === "SAFETY" || finishReason === "RECITATION" || finishReason === "PROHIBITED_CONTENT") {
-        return {
-          title: `Antwort durch Inhaltsfilter gestoppt (${finishReason})`,
-          advice: "Passe das Wunsch-Thema oder die eigenen Begriffe leicht an und versuche es erneut.",
-          retryable: false,
-        };
-      }
-      if (
-        lower.includes("failed to fetch") ||
-        lower.includes("network") ||
-        lower.includes("err_http2") ||
-        lower.includes("body stream") ||
-        lower.includes("load failed")
-      ) {
-        return {
-          title: "Netzwerk- oder Stream-Abbruch im Browser",
-          advice:
-            transport === "sse"
-              ? "Der Browser-Stream (HTTP/2 SSE) wurde durch WLAN-Wechsel, Proxy, Adblocker oder Tab-Ruhezustand unterbrochen. Stelle auf 'Standard-Request (ohne Stream)' um."
-              : "Keine Verbindung zu generativelanguage.googleapis.com. Prüfe Internetverbindung, VPN oder Adblocker.",
-          retryable: true,
-        };
-      }
-      return {
-        title: `Unerwarteter Fehler${status ? ` (HTTP ${status})` : ""}`,
-        advice: cleanMsg || "Unbekannter Fehler bei der Gemini-Anfrage.",
-        retryable: false,
-      };
-    }
-
-    let currentStoryAbort = null;
-    let storyTimerInterval = null;
-
-    function appendAiLog(msg, tone = "info") {
-      const list = document.getElementById("ai-log-list");
-      if (list.children.length === 1 && list.children[0].textContent === "Noch keine API-Anfrage gesendet.") {
-        list.innerHTML = "";
-      }
-      const now = new Date();
-      const ts = now.toTimeString().split(" ")[0] + "." + String(now.getMilliseconds()).padStart(3, "0");
-      const row = document.createElement("div");
-      const tagMap = { err: "ERR ", ok: "OK  ", warn: "WARN", info: "INFO" };
-      const tag = tagMap[tone] || "INFO";
-      if (tone === "err") row.style.color = "var(--error)";
-      else if (tone === "ok") row.style.color = "var(--success)";
-      else if (tone === "warn") row.style.color = "var(--warning)";
-      else row.style.color = "var(--foreground)";
-      row.textContent = `[${ts}] [${tag}] ${sanitizeErrorText(msg)}`;
-      list.appendChild(row);
-      list.scrollTop = list.scrollHeight;
-    }
-
-    function setStoryStateBadge(text, tone) {
-      const badge = document.getElementById("story-state-badge");
-      badge.textContent = text;
-      badge.style.borderColor = "var(--border)";
-      badge.style.color = "var(--muted-foreground)";
-      if (tone === "ok") {
-        badge.style.borderColor = "var(--success)";
-        badge.style.color = "var(--success)";
-      } else if (tone === "warn") {
-        badge.style.borderColor = "var(--warning)";
-        badge.style.color = "var(--warning)";
-      } else if (tone === "err") {
-        badge.style.borderColor = "var(--error)";
-        badge.style.color = "var(--error)";
-      } else if (tone === "active") {
-        badge.style.borderColor = "var(--primary)";
-        badge.style.color = "var(--primary)";
-      }
-    }
-
-    function updateTelemetry({ phase, elapsed, ttft, chunks, chars, usage } = {}) {
-      if (phase !== undefined) document.getElementById("kpi-phase").textContent = phase;
-      if (elapsed !== undefined) document.getElementById("kpi-elapsed").textContent = elapsed;
-      if (ttft !== undefined) document.getElementById("kpi-ttft").textContent = ttft;
-      if (chunks !== undefined || chars !== undefined) {
-        document.getElementById("kpi-stream").textContent = `${chunks ?? 0} Chunks · ${chars ?? 0} Z.`;
-      }
-      if (usage !== undefined) {
-        if (!usage) {
-          document.getElementById("kpi-tokens").textContent = "–";
-        } else {
-          const i = usage.promptTokenCount ?? "?";
-          const t = usage.thoughtsTokenCount ?? 0;
-          const o = usage.candidatesTokenCount ?? "?";
-          document.getElementById("kpi-tokens").textContent = `${i} / ${t} / ${o}`;
-        }
-      }
-    }
-
-    function showDiagnosisBox(diag, rawDetail, isWarning = false) {
-      const errEl = document.getElementById("story-error");
-      errEl.innerHTML = "";
-      errEl.style.borderColor = isWarning ? "var(--warning)" : "var(--error)";
-      errEl.style.color = isWarning ? "var(--warning)" : "var(--error)";
-
-      const titleDiv = document.createElement("div");
-      titleDiv.className = "font-semibold";
-      titleDiv.textContent = diag.title;
-
-      const adviceDiv = document.createElement("div");
-      adviceDiv.className = "text-[var(--foreground)]";
-      adviceDiv.textContent = diag.advice;
-
-      errEl.appendChild(titleDiv);
-      errEl.appendChild(adviceDiv);
-
-      if (rawDetail && rawDetail !== diag.advice) {
-        const rawDiv = document.createElement("div");
-        rawDiv.className = "font-mono text-[var(--muted-foreground)] pt-1";
-        rawDiv.textContent = `Technisches Detail: ${sanitizeErrorText(rawDetail).slice(0, 300)}`;
-        errEl.appendChild(rawDiv);
-      }
-      errEl.classList.remove("hidden");
-    }
-
-    function sleepWithSignal(ms, signal) {
-      return new Promise((resolve, reject) => {
-        if (signal && signal.aborted) {
-          const err = new Error("Abgebrochen");
-          err.code = "USER_ABORT";
-          reject(err);
-          return;
-        }
-        const id = setTimeout(() => {
-          if (signal) signal.removeEventListener("abort", onAbort);
-          resolve();
-        }, ms);
-        function onAbort() {
-          clearTimeout(id);
-          const err = new Error("Abgebrochen");
-          err.code = "USER_ABORT";
-          reject(err);
-        }
-        if (signal) signal.addEventListener("abort", onAbort, { once: true });
-      });
-    }
-
-    async function executeGeminiRequest({
-      apiKey,
-      model,
-      prompt,
-      thinkingMode,
-      includeThoughts,
-      transport,
-      idleTimeoutSec,
-      externalSignal,
-      onPhase,
-      onThoughtChunk,
-      onTextChunk,
-      onMetrics,
-      _retriedWithoutThoughts = false,
-    }) {
-      const { payload, resolvedLevel, mappedNote } = buildGeminiPayload(
-        model,
-        prompt,
-        thinkingMode,
-        includeThoughts
-      );
-
-      if (mappedNote) {
-        appendAiLog(mappedNote, "warn");
-      }
-
-      const endpoint = transport === "sse" ? "streamGenerateContent?alt=sse" : "generateContent";
-      const sep = endpoint.includes("?") ? "&" : "?";
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:${endpoint}${sep}key=${encodeURIComponent(apiKey)}`;
-
-      appendAiLog(
-        `POST v1beta/models/${model}:${endpoint} (Prompt: ${prompt.length} Z., Thinking: ${resolvedLevel || "DEFAULT"}, includeThoughts: ${includeThoughts})`
-      );
-
-      const innerAbort = new AbortController();
-      let abortReason = "";
-      let receivedAnyBytes = false;
-      let currentPhase = "Verbinde";
-      const reqStart = performance.now();
-      let lastActivity = reqStart;
-      let lastHeartbeatLog = reqStart;
-
-      const onExternalAbort = () => {
-        abortReason = "USER_ABORT";
-        innerAbort.abort();
-      };
-      if (externalSignal) {
-        if (externalSignal.aborted) {
-          onExternalAbort();
-        } else {
-          externalSignal.addEventListener("abort", onExternalAbort, { once: true });
-        }
-      }
-
-      let idleTimer = null;
-      const resetIdleTimer = () => {
-        lastActivity = performance.now();
-        clearTimeout(idleTimer);
-        idleTimer = setTimeout(() => {
-          abortReason = receivedAnyBytes ? "STALL_TIMEOUT" : "CONNECT_TIMEOUT";
-          innerAbort.abort();
-        }, idleTimeoutSec * 1000);
-      };
-      resetIdleTimer();
-
-      const totalTimeoutSec = Math.max(120, idleTimeoutSec * 2);
-      const totalTimer = setTimeout(() => {
-        abortReason = "TOTAL_TIMEOUT";
-        innerAbort.abort();
-      }, totalTimeoutSec * 1000);
-
-      const heartbeatTimer = setInterval(() => {
-        const now = performance.now();
-        if (now - lastActivity >= 9500 && now - lastHeartbeatLog >= 9500) {
-          lastHeartbeatLog = now;
-          const waitSec = ((now - lastActivity) / 1000).toFixed(0);
-          appendAiLog(`Warte seit ${waitSec}s auf ${model} (${currentPhase} · noch kein neuer Chunk)...`, "warn");
-        }
-      }, 2000);
-
-      let chunkCount = 0;
-      let textChars = 0;
-      let thoughtChars = 0;
-      let ttftStr = "–";
-      let lastUsage = null;
-      let lastFinishReason = null;
-      let blockReason = null;
-
-      try {
-        if (onPhase) onPhase("Verbinde...");
-        const resp = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-          signal: innerAbort.signal,
-        });
-
-        receivedAnyBytes = true;
-        resetIdleTimer();
-        appendAiLog(`HTTP-Status: ${resp.status} ${resp.statusText}`, resp.ok ? "ok" : "err");
-
-        if (!resp.ok) {
-          const errText = await resp.text();
-          let errMsg = `HTTP ${resp.status}`;
-          try {
-            const parsed = JSON.parse(errText);
-            errMsg = parsed?.error?.message || errMsg;
-          } catch (_) {}
-
-          // Einmaliger Fallback falls das Modell includeThoughts nicht akzeptiert
-          if (
-            !_retriedWithoutThoughts &&
-            includeThoughts &&
-            resp.status === 400 &&
-            /includethoughts|include_thoughts/i.test(errMsg)
-          ) {
-            appendAiLog("includeThoughts von diesem Modell abgelehnt -> erneuter Versuch ohne Gedanken-Stream.", "warn");
-            clearTimeout(idleTimer);
-            clearTimeout(totalTimer);
-            clearInterval(heartbeatTimer);
-            if (externalSignal) externalSignal.removeEventListener("abort", onExternalAbort);
-            return await executeGeminiRequest({
-              apiKey,
-              model,
-              prompt,
-              thinkingMode,
-              includeThoughts: false,
-              transport,
-              idleTimeoutSec,
-              externalSignal,
-              onPhase,
-              onThoughtChunk,
-              onTextChunk,
-              onMetrics,
-              _retriedWithoutThoughts: true,
-            });
-          }
-
-          const err = new Error(sanitizeErrorText(errMsg));
-          err.status = resp.status;
-          err.rawDetail = sanitizeErrorText(errText);
-          throw err;
-        }
-
-        const handleParts = (cand, usageMetadata, feedback) => {
-          if (feedback?.blockReason) blockReason = feedback.blockReason;
-          if (cand?.finishReason) lastFinishReason = cand.finishReason;
-          if (usageMetadata) lastUsage = usageMetadata;
-
-          const parts = cand?.content?.parts || [];
-          for (const part of parts) {
-            if (part.thought) {
-              const t = part.text || "";
-              if (t) {
-                thoughtChars += t.length;
-                if (onThoughtChunk) onThoughtChunk(t, thoughtChars);
-                if (currentPhase !== "Denkt (Thoughts)..." && currentPhase !== "Streamt Text...") {
-                  currentPhase = "Denkt (Thoughts)...";
-                  if (onPhase) onPhase(currentPhase);
-                }
-              }
-            } else if (part.text) {
-              textChars += part.text.length;
-              if (onTextChunk) onTextChunk(part.text, textChars);
-              if (currentPhase !== "Streamt Text...") {
-                currentPhase = "Streamt Text...";
-                if (onPhase) onPhase(currentPhase);
-              }
-            }
-          }
-        };
-
-        if (transport === "unary") {
-          currentPhase = "Warte auf Antwort (Standard-Request)";
-          if (onPhase) onPhase("Lädt Antwort...");
-          const data = await resp.json();
-          resetIdleTimer();
-          ttftStr = ((performance.now() - reqStart) / 1000).toFixed(2) + "s";
-          chunkCount = 1;
-          handleParts(data?.candidates?.[0], data?.usageMetadata, data?.promptFeedback);
-          if (onMetrics) {
-            onMetrics({ ttft: ttftStr, chunks: chunkCount, chars: textChars, usage: lastUsage });
-          }
-        } else {
-          currentPhase = "Warte auf ersten Stream-Chunk";
-          if (onPhase) onPhase("Warte auf Stream...");
-          if (!resp.body || typeof resp.body.getReader !== "function") {
-            throw new Error("Browser liefert keinen ReadableStream für SSE.");
-          }
-
-          const reader = resp.body.getReader();
-          const decoder = new TextDecoder("utf-8");
-          let buffer = "";
-
-          const processSseLine = (rawLine) => {
-            const line = rawLine.replace(/\r$/, "").trim();
-            if (!line.startsWith("data:")) return;
-            const jsonStr = line.slice(5).trim();
-            if (!jsonStr || jsonStr === "[DONE]") return;
-
-            try {
-              const chunk = JSON.parse(jsonStr);
-              chunkCount++;
-              if (chunkCount === 1) {
-                ttftStr = ((performance.now() - reqStart) / 1000).toFixed(2) + "s";
-                appendAiLog(`Erster Stream-Chunk nach ${ttftStr} empfangen.`);
-              }
-              handleParts(chunk?.candidates?.[0], chunk?.usageMetadata, chunk?.promptFeedback);
-              if (onMetrics) {
-                onMetrics({ ttft: ttftStr, chunks: chunkCount, chars: textChars, usage: lastUsage });
-              }
-            } catch (parseErr) {
-              appendAiLog(`Chunk-Parse-Hinweis: ${parseErr.message}`, "warn");
-            }
-          };
-
-          while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            receivedAnyBytes = true;
-            resetIdleTimer();
-            buffer += decoder.decode(value, { stream: true });
-
-            const lines = buffer.split("\n");
-            buffer = lines.pop() || "";
-            for (const rawLine of lines) {
-              processSseLine(rawLine);
-            }
-          }
-          buffer += decoder.decode();
-          if (buffer.trim()) {
-            for (const rawLine of buffer.split("\n")) {
-              processSseLine(rawLine);
-            }
-          }
-        }
-
-        const totalSec = ((performance.now() - reqStart) / 1000).toFixed(2);
-        const effectiveFinish = lastFinishReason || blockReason || "STOP";
-        const usageStr = lastUsage
-          ? `Tokens: in=${lastUsage.promptTokenCount ?? "?"}, thought=${lastUsage.thoughtsTokenCount ?? 0}, out=${lastUsage.candidatesTokenCount ?? "?"}`
-          : "Keine Token-Metadaten";
-        appendAiLog(
-          `Antwort beendet in ${totalSec}s · Chunks: ${chunkCount} · Zeichen: ${textChars} (Gedanken: ${thoughtChars}) · Finish: ${effectiveFinish} · ${usageStr}`,
-          textChars > 0 ? "ok" : "warn"
-        );
-
-        if (!textChars) {
-          const emptyErr = new Error(
-            `Keine Textausgabe von ${model} (FinishReason: ${effectiveFinish}).`
-          );
-          emptyErr.finishReason = effectiveFinish;
-          throw emptyErr;
-        }
-
-        return {
-          totalSec,
-          ttftStr,
-          chunkCount,
-          textChars,
-          thoughtChars,
-          lastUsage,
-          finishReason: effectiveFinish,
-        };
-      } catch (err) {
-        if (abortReason) {
-          const abortedErr = new Error(
-            abortReason === "USER_ABORT" ? "Manuell abgebrochen" : `Timeout (${abortReason})`
-          );
-          abortedErr.code = abortReason;
-          throw abortedErr;
-        }
-        if (err.name === "AbortError") {
-          const abortedErr = new Error("Anfrage abgebrochen");
-          abortedErr.code = "USER_ABORT";
-          throw abortedErr;
-        }
-        throw err;
-      } finally {
-        clearTimeout(idleTimer);
-        clearTimeout(totalTimer);
-        clearInterval(heartbeatTimer);
-        if (externalSignal) externalSignal.removeEventListener("abort", onExternalAbort);
-      }
-    }
-
-    async function generateStoryWithGemini() {
-      const apiKey = document.getElementById("gemini-api-key").value.trim();
-      const selectedModel = document.getElementById("gemini-model").value;
-      const thinkingMode = document.getElementById("gemini-thinking").value;
-      const selectedTransport = document.getElementById("gemini-transport").value;
-      const idleTimeoutSec = Number(document.getElementById("gemini-timeout").value) || 45;
-      const autoFallback = document.getElementById("gemini-auto-fallback").checked;
-      const includeThoughts = document.getElementById("gemini-include-thoughts").checked;
-
-      const statusEl = document.getElementById("story-status");
-      const errEl = document.getElementById("story-error");
-      const outWrap = document.getElementById("story-output-wrap");
-      const outEl = document.getElementById("story-output");
-      const thoughtsWrap = document.getElementById("story-thoughts-wrap");
-      const thoughtsEl = document.getElementById("story-thoughts");
-      const thoughtsCharsEl = document.getElementById("story-thoughts-chars");
-      const btn = document.getElementById("btn-generate-story");
-      const testBtn = document.getElementById("btn-test-gemini");
-      const abortBtn = document.getElementById("btn-abort-story");
-      const timerEl = document.getElementById("story-timer");
-
-      errEl.classList.add("hidden");
-      errEl.innerHTML = "";
-
-      if (!apiKey) {
-        const diag = {
-          title: "Kein Gemini API Key vorhanden",
-          advice: "Bitte gib zuerst deinen kostenlosen API Key von aistudio.google.com/apikey ein.",
-        };
-        showDiagnosisBox(diag);
-        setStoryStateBadge("Kein Key", "err");
-        updateTelemetry({ phase: "Kein Key" });
-        return;
-      }
-
-      try {
-        localStorage.setItem("gemini_api_key", apiKey);
-        localStorage.setItem("gemini_model", selectedModel);
-        localStorage.setItem("gemini_transport", selectedTransport);
-        localStorage.setItem("gemini_thinking", thinkingMode);
-        localStorage.setItem("gemini_timeout", String(idleTimeoutSec));
-      } catch (_) {}
-
-      const prompt = buildStoryPrompt();
-      currentStoryAbort = new AbortController();
-      const overallStart = performance.now();
-      timerEl.textContent = "0.0s";
-      clearInterval(storyTimerInterval);
-      storyTimerInterval = setInterval(() => {
-        const sec = ((performance.now() - overallStart) / 1000).toFixed(1) + "s";
-        timerEl.textContent = sec;
-        document.getElementById("kpi-elapsed").textContent = sec;
-      }, 100);
-
-      btn.disabled = true;
-      btn.classList.add("opacity-60");
-      testBtn.disabled = true;
-      testBtn.classList.add("opacity-60");
-      abortBtn.classList.remove("hidden");
-
-      outEl.textContent = "";
-      outWrap.classList.remove("hidden");
-      thoughtsEl.textContent = "";
-      thoughtsCharsEl.textContent = "0";
-      thoughtsWrap.classList.add("hidden");
-      updateTelemetry({ phase: "Startet", elapsed: "0.0s", ttft: "–", chunks: 0, chars: 0, usage: null });
-
-      // Versuchs-Queue zusammenstellen (Primär + optionale Auto-Fallbacks, max 3 Versuche)
-      const attempts = [{ model: selectedModel, transport: selectedTransport, thinking: thinkingMode }];
-      if (autoFallback) {
-        if (selectedTransport === "sse") {
-          attempts.push({ model: selectedModel, transport: "unary", thinking: thinkingMode, skipOn429: true });
-        }
-        for (const fbModel of FREE_TIER_FALLBACK_ORDER) {
-          if (fbModel !== selectedModel) {
-            attempts.push({
-              model: fbModel,
-              transport: selectedTransport,
-              thinking: fbModel === "gemini-3.5-flash-lite" ? "minimal" : "low",
-            });
-          }
-        }
-      }
-
-      const maxAttempts = autoFallback ? 3 : 1;
-      let attemptCount = 0;
-      let bestPartialText = "";
-      let lastError = null;
-      let lastDiag = null;
-      let succeeded = false;
-
-      try {
-        for (let i = 0; i < attempts.length && attemptCount < maxAttempts; i++) {
-          const att = attempts[i];
-          if (att.skipOn429 && lastError?.status === 429) {
-            continue;
-          }
-          attemptCount++;
-
-          if (attemptCount > 1) {
-            const backoffMs = lastError?.status === 429 ? 3000 : 1500;
-            setStoryStateBadge(`Fallback ${attemptCount}/${maxAttempts}...`, "warn");
-            updateTelemetry({ phase: `Fallback (${att.model})` });
-            statusEl.textContent = `Versuch ${attemptCount}: Wechsle zu ${att.model} (${att.transport}) in ${(backoffMs / 1000).toFixed(1)}s...`;
-            appendAiLog(`Auto-Fallback ${attemptCount}/${maxAttempts}: ${att.model} (${att.transport}) nach ${backoffMs}ms Pause`, "warn");
-            await sleepWithSignal(backoffMs, currentStoryAbort.signal);
-          }
-
-          setStoryStateBadge("Verbinde...", "active");
-          statusEl.textContent = `Sende Anfrage an ${att.model} (${att.transport === "sse" ? "Live-Stream" : "Standard-Request"})...`;
-
-          let currentRunText = "";
-          thoughtsEl.textContent = "";
-          thoughtsCharsEl.textContent = "0";
-          let clearedOutForAttempt = false;
-
-          try {
-            const result = await executeGeminiRequest({
-              apiKey,
-              model: att.model,
-              prompt,
-              thinkingMode: att.thinking,
-              includeThoughts,
-              transport: att.transport,
-              idleTimeoutSec,
-              externalSignal: currentStoryAbort.signal,
-              onPhase: (phase) => {
-                setStoryStateBadge(phase.includes("Stream") ? "Streamt..." : "Aktiv...", "active");
-                updateTelemetry({ phase });
-                if (phase.includes("Denkt")) {
-                  statusEl.textContent = `${att.model} denkt nach (Gedanken laufen live)...`;
-                } else if (phase.includes("Streamt")) {
-                  statusEl.textContent = `${att.model} schreibt die Geschichte...`;
-                }
-              },
-              onThoughtChunk: (t, totalThoughtChars) => {
-                thoughtsWrap.classList.remove("hidden");
-                thoughtsEl.textContent += t;
-                thoughtsCharsEl.textContent = String(totalThoughtChars);
-                thoughtsEl.scrollTop = thoughtsEl.scrollHeight;
-              },
-              onTextChunk: (t) => {
-                if (!clearedOutForAttempt) {
-                  outEl.textContent = "";
-                  clearedOutForAttempt = true;
-                }
-                currentRunText += t;
-                outEl.textContent += t;
-                if (currentRunText.length > bestPartialText.length) {
-                  bestPartialText = currentRunText;
-                }
-              },
-              onMetrics: (m) => updateTelemetry(m),
-            });
-
-            succeeded = true;
-            setStoryStateBadge("Fertig", "ok");
-            updateTelemetry({ phase: "Fertig" });
-            statusEl.textContent = `Fertig mit ${att.model} (${att.transport}) in ${result.totalSec}s.`;
-            break;
-          } catch (err) {
-            lastError = err;
-            lastDiag = diagnoseGeminiError({
-              status: err.status || 0,
-              message: err.message,
-              code: err.code || "",
-              finishReason: err.finishReason || "",
-              model: att.model,
-              transport: att.transport,
-            });
-            appendAiLog(`Versuch ${attemptCount} fehlgeschlagen (${att.model}): ${lastDiag.title}`, err.code === "USER_ABORT" ? "warn" : "err");
-
-            if (!lastDiag.retryable || !autoFallback || err.code === "USER_ABORT") {
-              break;
-            }
-          }
-        }
-
-        if (!succeeded) {
-          if (bestPartialText) {
-            outEl.textContent = bestPartialText;
-            outWrap.classList.remove("hidden");
-          } else {
-            outWrap.classList.add("hidden");
-          }
-
-          if (lastError?.code === "USER_ABORT") {
-            setStoryStateBadge("Abgebrochen", "warn");
-            updateTelemetry({ phase: "Abgebrochen" });
-            statusEl.textContent = bestPartialText
-              ? "Abgebrochen — bisher empfangener Teiltext bleibt sichtbar."
-              : "Anfrage manuell abgebrochen.";
-            if (bestPartialText) {
-              showDiagnosisBox(
-                { title: "Teilweise Ausgabe erhalten", advice: "Anfrage abgebrochen, der bisher gestreamte Text wurde behalten." },
-                null,
-                true
-              );
-            }
-          } else if (lastDiag) {
-            setStoryStateBadge("Fehler", "err");
-            updateTelemetry({ phase: "Fehler" });
-            statusEl.textContent = "";
-            showDiagnosisBox(lastDiag, lastError?.rawDetail || lastError?.message, false);
-          }
-        }
-      } catch (outerErr) {
-        if (outerErr?.code === "USER_ABORT") {
-          setStoryStateBadge("Abgebrochen", "warn");
-          updateTelemetry({ phase: "Abgebrochen" });
-          statusEl.textContent = "Anfrage manuell abgebrochen.";
-        } else {
-          setStoryStateBadge("Fehler", "err");
-          updateTelemetry({ phase: "Fehler" });
-          showDiagnosisBox(
-            diagnoseGeminiError({ message: outerErr.message, model: selectedModel, transport: selectedTransport }),
-            outerErr.message
-          );
-        }
-      } finally {
-        clearInterval(storyTimerInterval);
-        currentStoryAbort = null;
-        btn.disabled = false;
-        btn.classList.remove("opacity-60");
-        testBtn.disabled = false;
-        testBtn.classList.remove("opacity-60");
-        abortBtn.classList.add("hidden");
-      }
-    }
-
-    async function testGeminiConnection() {
-      const apiKey = document.getElementById("gemini-api-key").value.trim();
-      const selectedModel = document.getElementById("gemini-model").value;
-      const errEl = document.getElementById("story-error");
-      const statusEl = document.getElementById("story-status");
-      const testBtn = document.getElementById("btn-test-gemini");
-      const genBtn = document.getElementById("btn-generate-story");
-
-      errEl.classList.add("hidden");
-      errEl.innerHTML = "";
-
-      if (!apiKey) {
-        showDiagnosisBox({
-          title: "Kein Gemini API Key vorhanden",
-          advice: "Bitte gib zuerst deinen API Key ein, bevor du die Verbindung testest.",
-        });
-        setStoryStateBadge("Kein Key", "err");
-        return;
-      }
-
-      try {
-        localStorage.setItem("gemini_api_key", apiKey);
-      } catch (_) {}
-
-      testBtn.disabled = true;
-      testBtn.classList.add("opacity-60");
-      genBtn.disabled = true;
-      genBtn.classList.add("opacity-60");
-      setStoryStateBadge("Teste API...", "active");
-      updateTelemetry({ phase: "API-Test", ttft: "–", chunks: 0, chars: 0, usage: null });
-      statusEl.textContent = `Prüfe API Key & Modell '${selectedModel}'...`;
-
-      const t0 = performance.now();
-      const ctrl = new AbortController();
-      const testTimer = setTimeout(() => ctrl.abort(), 15000);
-
-      try {
-        appendAiLog("API-Test Schritt 1/2: GET v1beta/models?pageSize=100");
-        const listResp = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(apiKey)}`,
-          { method: "GET", signal: ctrl.signal }
-        );
-        const listElapsed = Math.round(performance.now() - t0);
-        appendAiLog(`Modell-Liste: HTTP ${listResp.status} in ${listElapsed}ms`, listResp.ok ? "ok" : "err");
-
-        if (!listResp.ok) {
-          const txt = await listResp.text();
-          const err = new Error(txt);
-          err.status = listResp.status;
-          err.rawDetail = txt;
-          throw err;
-        }
-
-        const listData = await listResp.json();
-        const availableNames = new Set((listData.models || []).map((m) => String(m.name || "").replace(/^models\//, "")));
-        const checkedModels = Object.keys(GEMINI_MODEL_CONFIG).map(
-          (m) => `${m}: ${availableNames.has(m) ? "verfügbar" : "nicht gelistet"}`
-        );
-        appendAiLog(`Verfügbare Modelle laut Key -> ${checkedModels.join(" | ")}`);
-
-        appendAiLog(`API-Test Schritt 2/2: Ping an ${selectedModel} ("Antworte exakt mit: OK")`);
-        const cfg = GEMINI_MODEL_CONFIG[selectedModel] || { fallbackForMinimal: "LOW" };
-        const pingPayload = {
-          contents: [{ role: "user", parts: [{ text: "Antworte exakt mit: OK" }] }],
-          generationConfig: {
-            maxOutputTokens: 64,
-            thinkingConfig: { thinkingLevel: cfg.fallbackForMinimal },
-          },
-        };
-        const tPing = performance.now();
-        const pingResp = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(selectedModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(pingPayload),
-            signal: ctrl.signal,
-          }
-        );
-        const pingMs = Math.round(performance.now() - tPing);
-        appendAiLog(`Modell-Ping (${selectedModel}): HTTP ${pingResp.status} in ${pingMs}ms`, pingResp.ok ? "ok" : "err");
-
-        if (!pingResp.ok) {
-          const txt = await pingResp.text();
-          let msg = `HTTP ${pingResp.status}`;
-          try {
-            msg = JSON.parse(txt)?.error?.message || msg;
-          } catch (_) {}
-          const err = new Error(msg);
-          err.status = pingResp.status;
-          err.rawDetail = txt;
-          throw err;
-        }
-
-        const pingData = await pingResp.json();
-        const replyText = (pingData?.candidates?.[0]?.content?.parts || [])
-          .filter((p) => !p.thought)
-          .map((p) => p.text || "")
-          .join("")
-          .trim();
-
-        setStoryStateBadge("API OK", "ok");
-        updateTelemetry({
-          phase: "Test OK",
-          elapsed: ((performance.now() - t0) / 1000).toFixed(2) + "s",
-          ttft: `${pingMs}ms`,
-          chunks: 1,
-          chars: replyText.length,
-          usage: pingData.usageMetadata || null,
-        });
-        statusEl.textContent = `Verbindung OK (${selectedModel} antwortete in ${pingMs}ms: "${replyText || "OK"}").`;
-        appendAiLog(`API-Test erfolgreich: ${selectedModel} antwortete "${replyText}" in ${pingMs}ms.`, "ok");
-      } catch (err) {
-        const diag = diagnoseGeminiError({
-          status: err.status || 0,
-          message: err.name === "AbortError" ? "API-Test Timeout nach 15s" : err.message,
-          code: err.name === "AbortError" ? "CONNECT_TIMEOUT" : "",
-          model: selectedModel,
-          transport: "unary",
-        });
-        setStoryStateBadge("Test Fehler", "err");
-        updateTelemetry({ phase: "Test Fehler" });
-        statusEl.textContent = "";
-        showDiagnosisBox(diag, err.rawDetail || err.message);
-        appendAiLog(`API-Test fehlgeschlagen: ${diag.title}`, "err");
-      } finally {
-        clearTimeout(testTimer);
-        testBtn.disabled = false;
-        testBtn.classList.remove("opacity-60");
-        genBtn.disabled = false;
-        genBtn.classList.remove("opacity-60");
-      }
-    }
-
-    // Gespeicherte Einstellungen laden
-    try {
-      const savedKey = localStorage.getItem("gemini_api_key");
-      if (savedKey) document.getElementById("gemini-api-key").value = savedKey;
-
-      const restoreSelect = (id, storageKey) => {
-        const val = localStorage.getItem(storageKey);
-        const sel = document.getElementById(id);
-        if (val && sel && Array.from(sel.options).some((o) => o.value === val)) {
-          sel.value = val;
-        }
-      };
-      restoreSelect("gemini-model", "gemini_model");
-      restoreSelect("gemini-transport", "gemini_transport");
-      restoreSelect("gemini-thinking", "gemini_thinking");
-      restoreSelect("gemini-timeout", "gemini_timeout");
-    } catch (_) {}
-
-    document.getElementById("btn-generate-story").addEventListener("click", generateStoryWithGemini);
-    document.getElementById("btn-test-gemini").addEventListener("click", testGeminiConnection);
-    document.getElementById("btn-abort-story").addEventListener("click", () => {
-      if (currentStoryAbort) currentStoryAbort.abort();
-    });
-    document.getElementById("btn-copy-log").addEventListener("click", async (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      try {
-        const lines = Array.from(document.getElementById("ai-log-list").children).map((el) => el.textContent);
-        await navigator.clipboard.writeText(lines.join("\n"));
-        const statusEl = document.getElementById("story-status");
-        statusEl.textContent = "KI-Log in Zwischenablage kopiert!";
-        setTimeout(() => (statusEl.textContent = ""), 2000);
-      } catch (_) {}
-    });
-    document.getElementById("btn-clear-log").addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      document.getElementById("ai-log-list").innerHTML = "<div>Log geleert.</div>";
-    });
-
-    document.getElementById("btn-copy-prompt").addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(buildStoryPrompt());
-        const statusEl = document.getElementById("story-status");
-        statusEl.textContent = "Prompt in Zwischenablage kopiert!";
-        setTimeout(() => (statusEl.textContent = ""), 2000);
-      } catch (_) {}
-    });
-
-    document.getElementById("btn-copy-story").addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(document.getElementById("story-output").textContent);
-        const statusEl = document.getElementById("story-status");
-        statusEl.textContent = "Story kopiert!";
-        setTimeout(() => (statusEl.textContent = ""), 2000);
-      } catch (_) {}
-    });
-
-    document.getElementById("btn-download-story").addEventListener("click", () => {
-      const txt = document.getElementById("story-output").textContent;
-      const blob = new Blob([txt], { type: "text/markdown" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `detektiv_raetsel_${state.difficulty}_n${state.n}.md`;
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
-    // Initialstart mit Seed 42
-    document.getElementById("cfg-seed").value = "42";
-    generateNewPuzzle(false);
-  </script>
+  <script src="scenarios.js"></script>
+  <script src="engine.js"></script>
+  <script src="storyteller.js"></script>
+  <script src="sync.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
