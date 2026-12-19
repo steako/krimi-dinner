@@ -79,7 +79,7 @@
     showNotebook: false,
     showCast: false,
     showLogicIds: {},
-    showVoteForm: { culpritIdx: "", geg: "", motiv: "" },
+    showVoteForm: { culpritIdx: "", zugang: "", gegenstand: "", motiv: "" },
     connecting: false,
     setupError: "",
   };
@@ -182,9 +182,16 @@
   function loadNotebook() {
     try {
       const raw = getActiveStorage().getItem(getNotebookKey());
-      return raw ? JSON.parse(raw) : { marks: {}, text: "" };
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        marks: parsed.marks && typeof parsed.marks === "object" ? parsed.marks : {},
+        personNotes: parsed.personNotes && typeof parsed.personNotes === "object" ? parsed.personNotes : {},
+        doneGoals: parsed.doneGoals && typeof parsed.doneGoals === "object" ? parsed.doneGoals : {},
+        readClues: parsed.readClues && typeof parsed.readClues === "object" ? parsed.readClues : {},
+        text: typeof parsed.text === "string" ? parsed.text : "",
+      };
     } catch (_) {
-      return { marks: {}, text: "" };
+      return { marks: {}, personNotes: {}, doneGoals: {}, readClues: {}, text: "" };
     }
   }
 
@@ -260,64 +267,28 @@
     state.offlineVote = null;
     state.lastRenderedPhase = null;
     state.activeClueRound = 0;
-    state.showVoteForm = { culpritIdx: "", geg: "", motiv: "" };
+    state.showVoteForm = { culpritIdx: "", zugang: "", gegenstand: "", motiv: "" };
     state.roleMasked = false;
     state.setupError = "";
     footerGate.classList.add("hidden");
     footerGate.innerHTML = "";
   }
 
-  // Offline phase gating mirrors sync.js strictly so there are zero spoilers!
+  // Offline-Gating nutzt exakt dieselbe Filterlogik wie sync.js!
   function buildOfflinePacket() {
     if (!offlineFullGame) return null;
     const allPhaseIds = [...ENGINE.PHASES.map((p) => p.id), "reveal"];
     const phaseId = allPhaseIds[state.offlinePhaseIdx] || "onboarding";
-    const fullPacket = ENGINE.buildPlayerPacket(offlineFullGame, state.offlineSlot, null);
-    const phaseIdx = phaseId === "reveal" ? ENGINE.PHASES.length : ENGINE.PHASES.findIndex((p) => p.id === phaseId);
-    const tatIdx = 2;
-    const r2Idx = 4;
-    const r3Idx = 5;
-
-    const filteredCrimeFacts = {};
-    if (phaseIdx >= tatIdx) {
-      filteredCrimeFacts.ort = fullPacket.crimeFacts.ort;
-      filteredCrimeFacts.zeit = fullPacket.crimeFacts.zeit;
-    }
-    if (phaseIdx >= r2Idx) filteredCrimeFacts.geg = fullPacket.crimeFacts.geg;
-    if (phaseIdx >= r3Idx) filteredCrimeFacts.motiv = fullPacket.crimeFacts.motiv;
-
-    const safeVictimInfo =
-      offlineFullGame.victimMode === "player" && phaseIdx < tatIdx
-        ? { name: "Noch geheim", role: "Einer von euch...", bio: "Wartet auf die nächste Phase!", isPlayer: true, hidden: true }
-        : fullPacket.victimInfoPublic;
-
-    const visibleClues = { 1: [], 2: [], 3: [] };
-    if (phaseIdx >= 3) visibleClues[1] = fullPacket.myRole.clues[1];
-    if (phaseIdx >= 4) visibleClues[2] = fullPacket.myRole.clues[2];
-    if (phaseIdx >= 5) visibleClues[3] = fullPacket.myRole.clues[3];
-
-    const safeIsVictim = phaseIdx >= tatIdx ? fullPacket.myRole.isVictim : false;
-    const safeOwnFacts = phaseIdx >= tatIdx ? fullPacket.myRole.ownFacts : null;
-
     const votes = state.offlineVote ? { [state.offlineSlot]: state.offlineVote } : {};
     const reveal = phaseId === "reveal" ? ENGINE.buildRevealPacket(offlineFullGame, votes) : null;
+    const filtered = ENGINE.filterPlayerPacketForPhase(offlineFullGame, state.offlineSlot, phaseId, null, reveal);
 
     return {
-      ...fullPacket,
-      victimInfoPublic: safeVictimInfo,
-      crimeFacts: filteredCrimeFacts,
-      myRole: {
-        ...fullPacket.myRole,
-        isVictim: safeIsVictim,
-        ownFacts: safeOwnFacts,
-        clues: visibleClues,
-      },
-      phase: phaseId,
+      ...filtered,
       roster: [],
       readyCount: 0,
       totalPlayers: offlineFullGame.playerCount,
       votedCount: state.offlineVote ? 1 : 0,
-      reveal,
     };
   }
 
@@ -1403,19 +1374,104 @@
     `;
   }
 
+  function intensityBadgeHtml(intensity) {
+    if (intensity >= 3) return `<span class="badge badge-danger">🔴 Brisant</span>`;
+    if (intensity === 2) return `<span class="badge badge-accent">🟠 Angespannt</span>`;
+    return `<span class="badge badge-neutral">⚪ Flüchtig</span>`;
+  }
+
   function renderMyRoleCard(p) {
     const role = p.myRole;
     const phaseIdx = ENGINE.PHASES.findIndex((x) => x.id === p.phase);
     const hasTat = phaseIdx >= 2;
     const isGhost = hasTat && role.isVictim;
     const isCulprit = role.isCulprit;
+    const attrLabels = p.profile.attrLabels || {
+      aufenthalt: "Aufenthalt vor der Tat",
+      zeitluecke: "Zeitlücke",
+      zugang: "Zugang",
+      gegenstand: "Gegenstand",
+      spur: "Spur",
+      motiv: "Motiv",
+      alibi: "Alibi-Status",
+    };
+
+    const statusBannerHtml = state.roleMasked
+      ? ""
+      : isGhost
+      ? `<div class="card-soft" style="padding:0.75rem 0.9rem;border:1px solid var(--accent);background:var(--accent-soft);margin-top:0.7rem;">
+          <div style="font-weight:800;font-size:0.95rem;color:var(--accent);">👻 ${escHtml(p.profile.ghostTitle.toUpperCase())}</div>
+          <div style="font-size:0.84rem;line-height:1.45;margin-top:0.2rem;">Du bist das Opfer dieses Abends und aus dem Täterkreis ausgeschieden. Hilf mit deinen exklusiven Kernbeweisen bei der Aufklärung!</div>
+        </div>`
+      : isCulprit
+      ? `<div class="card-soft" style="padding:0.85rem 0.95rem;border:2px solid var(--danger);background:var(--danger-soft);margin-top:0.7rem;">
+          <div style="font-weight:800;font-size:0.98rem;color:var(--danger);">🩸 ${escHtml(p.profile.culpritBadge || "DU BIST DER/DIE TÄTER*IN")}</div>
+          ${
+            role.culpritBriefing
+              ? `<div style="font-size:0.86rem;line-height:1.48;margin-top:0.35rem;">${escHtml(role.culpritBriefing.summary)}</div>
+                 <div class="muted" style="font-size:0.8rem;line-height:1.42;margin-top:0.35rem;">${escHtml(role.culpritBriefing.ruleReminder)}</div>
+                 <details style="margin-top:0.55rem;">
+                   <summary style="cursor:pointer;font-size:0.82rem;font-weight:700;color:var(--danger);">🎭 Deine geheime Cover-Story &amp; Bluff-Tipps anzeigen</summary>
+                   <ul style="margin:0.4rem 0 0;padding-left:1.15rem;font-size:0.82rem;line-height:1.45;display:grid;gap:0.25rem;">
+                     <li><strong>Ort:</strong> ${escHtml(role.culpritBriefing.coverStory.aufenthalt)}</li>
+                     <li><strong>Zeit:</strong> ${escHtml(role.culpritBriefing.coverStory.zeitluecke)}</li>
+                     <li><strong>Gegenstand:</strong> ${escHtml(role.culpritBriefing.coverStory.gegenstand)}</li>
+                     <li><strong>Alibi-Taktik:</strong> ${escHtml(role.culpritBriefing.coverStory.alibiTip)}</li>
+                   </ul>
+                 </details>`
+              : ""
+          }
+        </div>`
+      : role.innocentBriefing
+      ? `<div class="card-soft" style="padding:0.75rem 0.9rem;border:1px solid var(--ok);background:var(--ok-soft);margin-top:0.7rem;">
+          <div style="font-weight:800;font-size:0.94rem;color:var(--ok);">🛡️ STATUS: ${escHtml(role.innocentBriefing.headline || "DU BIST UNSCHULDIG")}</div>
+          <div style="font-size:0.83rem;line-height:1.42;margin-top:0.2rem;">${escHtml(role.innocentBriefing.text)}</div>
+        </div>`
+      : "";
+
+    const victimRelHtml = role.victimRelation
+      ? `<div class="card-soft" style="padding:0.75rem 0.85rem;border-left:3px solid ${role.victimRelation.intensity >= 3 ? "var(--danger)" : "var(--accent)"};">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.25rem;">
+            <span style="font-size:0.73rem;font-weight:700;letter-spacing:0.05em;color:var(--accent);">DEINE BEZIEHUNG ZUM OPFER (${escHtml(role.victimRelation.targetName)})</span>
+            ${intensityBadgeHtml(role.victimRelation.intensity)}
+          </div>
+          <div style="font-weight:700;font-size:0.88rem;margin-bottom:0.15rem;">${escHtml(role.victimRelation.label)}</div>
+          <div class="muted" style="font-size:0.84rem;line-height:1.45;">${escHtml(role.victimRelation.detail)}</div>
+        </div>`
+      : "";
+
+    const rels = role.relationships || [];
+    const relsHtml = rels.length > 0
+      ? `<details open class="card-soft" style="padding:0.75rem 0.85rem;">
+          <summary style="cursor:pointer;font-weight:700;font-size:0.84rem;">🤝 Deine Beziehungen am Tisch (${rels.length})</summary>
+          <div style="margin-top:0.55rem;display:grid;gap:0.5rem;">
+            ${rels
+              .map(
+                (rel) => `
+              <div style="padding:0.55rem 0.65rem;border-radius:10px;border:1px solid ${rel.isVictimTarget ? "var(--accent)" : "var(--border)"};background:var(--bg-elev);">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.35rem;flex-wrap:wrap;">
+                  <div style="font-size:0.85rem;font-weight:700;">
+                    ${escHtml(rel.otherName)}
+                    <span class="muted" style="font-weight:400;font-size:0.76rem;">(${escHtml(rel.otherRole)})</span>
+                    ${rel.isVictimTarget ? ` <span class="badge badge-accent" style="font-size:0.66rem;">⚡ Das Opfer</span>` : ""}
+                  </div>
+                  ${intensityBadgeHtml(rel.intensity)}
+                </div>
+                <div style="font-size:0.78rem;font-weight:600;color:var(--accent);margin-top:0.2rem;">${escHtml(rel.label)}</div>
+                <div class="muted" style="font-size:0.81rem;line-height:1.4;margin-top:0.12rem;">${escHtml(rel.text)}</div>
+              </div>`
+              )
+              .join("")}
+          </div>
+        </details>`
+      : "";
 
     return `
       <section class="card" style="padding:1rem 1.1rem;margin-bottom:0.9rem;${isGhost ? "border-color:var(--accent);" : isCulprit ? "border-color:var(--danger);" : ""}">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
           <div>
             <div class="muted" style="font-size:0.72rem;font-weight:700;letter-spacing:0.08em;">DEINE GEHEIME ROLLE</div>
-            <div class="font-serif-display" style="font-size:1.25rem;font-weight:700;margin-top:0.1rem;">
+            <div class="font-serif-display" style="font-size:1.3rem;font-weight:700;margin-top:0.1rem;">
               ${state.roleMasked ? "••••••••••" : escHtml(role.name)}
             </div>
           </div>
@@ -1425,40 +1481,60 @@
           </div>
         </div>
 
+        ${statusBannerHtml}
+
         ${
           state.roleMasked || state.roleCollapsed
             ? ""
             : `
-          <div style="margin-top:0.65rem;display:grid;gap:0.6rem;">
+          <div style="margin-top:0.75rem;display:grid;gap:0.65rem;">
             <div style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center;">
               <span class="badge badge-neutral">${escHtml(role.role)}</span>
-              ${isGhost ? `<span class="badge badge-accent">👻 ${escHtml(p.profile.ghostTitle)}</span>` : ""}
-              ${isCulprit ? `<span class="badge badge-danger">⚠️ ${escHtml(p.profile.culpritLabel)}</span>` : ""}
             </div>
-            <div class="muted" style="font-size:0.86rem;line-height:1.45;">
-              ${escHtml(role.intro || role.vibe)}
+            <div style="font-size:0.88rem;line-height:1.5;">
+              ${escHtml(role.intro || role.backstory || role.vibe)}
+            </div>
+            ${
+              role.speakingTip
+                ? `<div class="muted" style="font-size:0.81rem;font-style:italic;border-left:2px solid var(--border);padding-left:0.6rem;">
+                    <strong>Spieltipp am Tisch:</strong> ${escHtml(role.speakingTip)}
+                   </div>`
+                : ""
+            }
+
+            <div class="card-soft" style="padding:0.7rem 0.8rem;">
+              <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.06em;margin-bottom:0.2rem;color:var(--accent);">
+                DEIN PERSÖNLICHES GEHEIMNIS (HARMLOS, NICHT DIE TAT)
+              </div>
+              <div style="font-size:0.86rem;line-height:1.45;">${escHtml(role.secret)}</div>
             </div>
 
-            <div class="card-soft" style="padding:0.7rem 0.8rem;${isCulprit ? "border-color:var(--danger);background:var(--danger-soft);" : ""}">
-              <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.06em;margin-bottom:0.2rem;color:${isCulprit ? "var(--danger)" : "var(--accent)"};">
-                ${isCulprit ? "DEIN GEHEIMER AUFTRAG" : "DEIN PERSÖNLICHES GEHEIMNIS"}
-              </div>
-              <div style="font-size:0.88rem;line-height:1.45;">${escHtml(role.secret)}</div>
-            </div>
+            ${victimRelHtml}
+            ${relsHtml}
 
             ${
               role.ownFacts
                 ? `
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0.45rem;">
-                <div class="card-soft" style="padding:0.5rem 0.65rem;font-size:0.8rem;"><span class="muted">${escHtml(p.profile.locationLabel)}:</span><br/><strong>${escHtml(role.ownFacts.ort)}</strong></div>
-                <div class="card-soft" style="padding:0.5rem 0.65rem;font-size:0.8rem;"><span class="muted">${escHtml(p.profile.timeLabel)}:</span><br/><strong>${escHtml(role.ownFacts.zeit)}</strong></div>
-                <div class="card-soft" style="padding:0.5rem 0.65rem;font-size:0.8rem;"><span class="muted">${escHtml(p.profile.itemLabel)}:</span><br/><strong>${escHtml(role.ownFacts.geg)}</strong></div>
-                <div class="card-soft" style="padding:0.5rem 0.65rem;font-size:0.8rem;"><span class="muted">${escHtml(p.profile.motiveLabel)}:</span><br/><strong>${escHtml(role.ownFacts.motiv)}</strong></div>
+              <div style="margin-top:0.2rem;">
+                <div style="font-size:0.73rem;font-weight:700;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:0.4rem;">
+                  DEIN ABENDVERLAUF &amp; DEINE 7 FAKTEN (NICHT MIT DEN TAT-FAKTEN OBEN VERWECHSELN)
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.45rem;">
+                  ${["aufenthalt", "zeitluecke", "zugang", "gegenstand", "spur", "motiv", "alibi"]
+                    .filter((k) => role.ownFacts[k])
+                    .map(
+                      (k) => `<div class="card-soft" style="padding:0.5rem 0.65rem;font-size:0.8rem;">
+                        <span class="muted">${escHtml(attrLabels[k] || k)}:</span><br/>
+                        <strong>${escHtml(role.ownFacts[k])}</strong>
+                      </div>`
+                    )
+                    .join("")}
+                </div>
               </div>
             `
                 : isGhost
-                ? `<div class="muted" style="font-size:0.8rem;">Als ${escHtml(p.profile.ghostTitle)} bist du aus dem Täterkreis ausgeschieden — du erhältst in jeder Runde exklusive Kernbeweise!</div>`
-                : `<div class="muted" style="font-size:0.8rem;">Deine eigenen Fakten (${escHtml(p.profile.locationLabel)}, ${escHtml(p.profile.timeLabel)}, Indiz, ${escHtml(p.profile.motiveLabel)}) werden ab „Die Tat“ freigeschaltet.</div>`
+                ? `<div class="muted" style="font-size:0.81rem;">Als ${escHtml(p.profile.ghostTitle)} bist du aus dem Täterkreis ausgeschieden — du erhältst ab Runde 1 exklusive Kernbeweise!</div>`
+                : `<div class="muted" style="font-size:0.8rem;">Deine 7 persönlichen Abend-Fakten werden ab „Die Tat“ freigeschaltet.</div>`
             }
           </div>
         `
@@ -1469,19 +1545,78 @@
 
   function renderCrimeFactsStrip(p) {
     const cf = p.crimeFacts || {};
+    const labels = p.profile.crimeLabels || {
+      tatort: "Tatort",
+      zeitluecke: "Tat-Zeitlücke",
+      zugang: "Genutzter Zugang",
+      gegenstand: "Tatmittel / Indiz",
+      spur: "Forensische Spur",
+      motiv: "Tatmotiv",
+    };
+    const order = ["tatort", "zeitluecke", "zugang", "gegenstand", "spur", "motiv"];
     const chips = [];
-    if (cf.ort) chips.push({ label: p.profile.locationLabel, val: cf.ort });
-    if (cf.zeit) chips.push({ label: p.profile.timeLabel, val: cf.zeit });
-    if (cf.geg) chips.push({ label: p.profile.itemLabel, val: cf.geg });
-    if (cf.motiv) chips.push({ label: p.profile.motiveLabel, val: cf.motiv });
+    for (const k of order) {
+      if (cf[k]) chips.push({ label: labels[k] || k, val: cf[k] });
+    }
     if (chips.length === 0) return "";
 
     return `
-      <section class="card-soft" style="padding:0.85rem 0.95rem;margin-bottom:0.9rem;border-color:var(--accent);">
-        <div style="font-size:0.74rem;font-weight:700;letter-spacing:0.08em;color:var(--accent);margin-bottom:0.5rem;">BEKANNTE TAT-FAKTEN</div>
+      <section class="card-soft" style="padding:0.85rem 0.95rem;margin-bottom:0.9rem;border:1px solid var(--accent);">
+        <div style="font-size:0.74rem;font-weight:700;letter-spacing:0.08em;color:var(--accent);margin-bottom:0.5rem;">
+          BEKANNTE TAT-FAKTEN (${chips.length} / 6 ERMITTELT)
+        </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:0.45rem;">
           ${chips.map((c) => `<div style="font-size:0.83rem;"><span class="muted">${escHtml(c.label)}:</span><br/><strong>${escHtml(c.val)}</strong></div>`).join("")}
         </div>
+      </section>
+    `;
+  }
+
+  function renderPhasePlanCard(p) {
+    const plan = p.myRole.phasePlan && p.myRole.phasePlan[p.phase];
+    const fallbackTask = p.myRole.tasks && p.myRole.tasks[p.phase];
+    if (!plan && !fallbackTask) return "";
+
+    const nb = loadNotebook();
+    const goals = plan && Array.isArray(plan.goals) ? plan.goals : [fallbackTask];
+
+    return `
+      <section class="card" style="padding:0.95rem 1.05rem;margin-bottom:0.9rem;border-left:4px solid var(--accent);">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.45rem;">
+          <div style="font-size:0.74rem;font-weight:700;letter-spacing:0.06em;color:var(--accent);">DEINE AUFGABEN IN DIESER PHASE</div>
+          ${plan?.suggestedMinutes ? `<span class="badge badge-neutral">⏱ ca. ${plan.suggestedMinutes} Min.</span>` : ""}
+        </div>
+        ${plan?.headline ? `<div style="font-weight:700;font-size:0.95rem;margin-bottom:0.5rem;">${escHtml(plan.headline)}</div>` : ""}
+
+        <div style="display:grid;gap:0.4rem;">
+          ${goals
+            .map((g, idx) => {
+              const gKey = `${p.phase}_${idx}`;
+              const checked = !!nb.doneGoals[gKey];
+              return `
+                <label style="display:flex;align-items:flex-start;gap:0.5rem;font-size:0.88rem;line-height:1.42;cursor:pointer;${checked ? "opacity:0.6;text-decoration:line-through;" : ""}">
+                  <input type="checkbox" class="goal-check" data-gkey="${escHtml(gKey)}" ${checked ? "checked" : ""} style="margin-top:0.2rem;flex-shrink:0;" />
+                  <span>${escHtml(g)}</span>
+                </label>`;
+            })
+            .join("")}
+        </div>
+
+        ${
+          plan?.conversationPrompt
+            ? `<div class="card-soft" style="margin-top:0.65rem;padding:0.55rem 0.75rem;font-size:0.83rem;line-height:1.42;">
+                <strong>💬 Gesprächsstarter:</strong> ${escHtml(plan.conversationPrompt)}
+               </div>`
+            : ""
+        }
+
+        ${
+          plan?.culpritTip && p.myRole.isCulprit && !state.roleMasked
+            ? `<div class="card-soft" style="margin-top:0.55rem;padding:0.55rem 0.75rem;font-size:0.82rem;line-height:1.42;border-color:var(--danger);background:var(--danger-soft);">
+                <strong style="color:var(--danger);">🩸 Geheimer Täter-Tipp:</strong> ${escHtml(plan.culpritTip)}
+               </div>`
+            : ""
+        }
       </section>
     `;
   }
@@ -1493,6 +1628,7 @@
       state.activeClueRound = maxRound;
     }
 
+    const nb = loadNotebook();
     const activeList = p.myRole.clues[state.activeClueRound] || [];
     const tabs = [];
     for (let r = 1; r <= maxRound; r++) {
@@ -1520,15 +1656,23 @@
                   .map((c) => {
                     const showOrig = !!state.showLogicIds[c.id];
                     const canToggle = p.usedAiStory && c.logicOriginal && c.logicOriginal !== c.text;
+                    const isRead = !!nb.readClues[c.id];
                     return `
-                      <div class="card-soft" style="padding:0.75rem 0.85rem;border-left:3px solid ${c.core ? "var(--accent)" : "var(--border)"};">
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;margin-bottom:0.25rem;">
-                          <span class="badge ${c.core ? "badge-accent" : "badge-neutral"}">${escHtml(c.id)} · ${c.core ? "Kernbeweis" : "Beobachtung"}</span>
+                      <div class="card-soft" style="padding:0.75rem 0.85rem;border-left:3px solid ${c.core ? "var(--accent)" : "var(--border)"};${isRead ? "opacity:0.72;" : ""}">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.25rem;">
+                          <div style="display:flex;gap:0.3rem;flex-wrap:wrap;align-items:center;">
+                            <span class="badge ${c.core ? "badge-accent" : "badge-neutral"}">${escHtml(c.id)} · ${c.core ? "Kernbeweis" : "Beobachtung"}</span>
+                            ${c.attrLabel ? `<span class="badge badge-neutral" style="font-size:0.68rem;">${escHtml(c.attrLabel)}</span>` : ""}
+                          </div>
                           ${canToggle ? `<button class="btn btn-ghost logic-toggle-btn" data-cid="${escHtml(c.id)}" style="padding:0.15rem 0.45rem;font-size:0.74rem;">${showOrig ? "Story zeigen" : "Exakte Logik"}</button>` : ""}
                         </div>
                         <div style="font-size:0.93rem;line-height:1.5;">
                           ${escHtml(showOrig ? c.logicOriginal : c.text)}
                         </div>
+                        <label style="display:inline-flex;align-items:center;gap:0.4rem;margin-top:0.45rem;font-size:0.76rem;cursor:pointer;" class="muted">
+                          <input type="checkbox" class="clue-read-check" data-cid="${escHtml(c.id)}" ${isRead ? "checked" : ""} />
+                          <span>Am Tisch vorgelesen</span>
+                        </label>
                       </div>
                     `;
                   })
@@ -1536,7 +1680,7 @@
           }
         </div>
         <div class="muted" style="font-size:0.76rem;margin-top:0.65rem;line-height:1.4;">
-          100&nbsp;% wahrheitsgetreu: Lies diese App-Hinweise niemals verfälscht vor. (Mündlich bluffen bleibt bei Geheimnissen erlaubt!)
+          100&nbsp;% wahrheitsgetreu: Lies diese App-Hinweise niemals verfälscht vor. (Mündlich bluffen bleibt bei Geheimnissen und Cover-Stories erlaubt!)
         </div>
       </section>
     `;
@@ -1555,34 +1699,59 @@
         const isMe = c.playerIdx === p.myRole.playerIdx;
         const m = nb.marks[c.playerIdx] || "";
         const ml = markLabels[m] || markLabels[""];
+        const pNote = nb.personNotes[c.playerIdx] || "";
         return `
-          <div class="card-soft" style="padding:0.55rem 0.7rem;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
-            <div style="min-width:0;">
-              <div style="font-weight:600;font-size:0.88rem;">${escHtml(c.name)}${isMe ? ' <span class="muted">(Du)</span>' : ""}</div>
-              <div class="muted" style="font-size:0.76rem;">${escHtml(c.role)}</div>
+          <div class="card-soft" style="padding:0.6rem 0.72rem;display:grid;gap:0.35rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+              <div style="min-width:0;">
+                <div style="font-weight:600;font-size:0.88rem;">${escHtml(c.name)}${isMe ? ' <span class="muted">(Du)</span>' : ""}</div>
+                <div class="muted" style="font-size:0.75rem;">${escHtml(c.role)}</div>
+              </div>
+              <button class="btn ${ml.cls} mark-cycle-btn" data-pidx="${c.playerIdx}" style="padding:0.28rem 0.65rem;font-size:0.74rem;border:1px solid transparent;">
+                ${escHtml(ml.text)}
+              </button>
             </div>
-            <button class="btn ${ml.cls} mark-cycle-btn" data-pidx="${c.playerIdx}" style="padding:0.3rem 0.65rem;font-size:0.75rem;border:1px solid transparent;">
-              ${escHtml(ml.text)}
-            </button>
+            <input type="text" class="input person-note-input" data-pidx="${c.playerIdx}" placeholder="Kurze Notiz (Ort, Alibi, Widerspruch...)" value="${escHtml(pNote)}" style="padding:0.38rem 0.6rem;font-size:0.8rem;" />
           </div>
         `;
       })
       .join("");
 
+    const catRef = [
+      { label: "Orte", list: p.scenario.orte },
+      { label: "Zeitfenster", list: p.scenario.zeitfenster },
+      { label: "Zugänge", list: p.scenario.zugaenge || [] },
+      { label: "Gegenstände", list: p.scenario.gegenstaende },
+      { label: "Spuren", list: p.scenario.spuren || [] },
+      { label: "Motive", list: p.scenario.motive },
+      { label: "Alibi-Status", list: p.scenario.alibis || [] },
+    ].filter((x) => x.list && x.list.length > 0);
+
     return `
       <details class="card" style="padding:0.95rem 1.05rem;margin-bottom:0.9rem;" ${state.showNotebook ? "open" : ""} id="notebookDetails">
         <summary style="cursor:pointer;font-weight:700;font-size:0.94rem;">🗒️ Mein Detektiv-Notizbuch (nur auf diesem Gerät)</summary>
-        <div style="margin-top:0.75rem;display:grid;gap:0.45rem;">
+        <div style="margin-top:0.75rem;display:grid;gap:0.5rem;">
           ${castRows}
-          <div style="margin-top:0.45rem;">
-            <label class="label" for="notebookFreeText">Eigene Notizen</label>
-            <textarea id="notebookFreeText" class="textarea" rows="3" placeholder="Alibis, Widersprüche, Vermutungen...">${escHtml(nb.text || "")}</textarea>
+          <div style="margin-top:0.35rem;">
+            <label class="label" for="notebookFreeText">Allgemeine Notizen &amp; Beweisketten</label>
+            <textarea id="notebookFreeText" class="textarea" rows="3" placeholder="Offene Fragen, Verdachtskombinationen...">${escHtml(nb.text || "")}</textarea>
           </div>
         </div>
       </details>
 
+      <details class="card-soft" style="padding:0.85rem 1rem;margin-bottom:0.75rem;">
+        <summary style="cursor:pointer;font-weight:600;font-size:0.86rem;" class="muted">🗂️ Referenzliste aller 7 Kategorien &amp; Werte</summary>
+        <div style="margin-top:0.65rem;display:grid;gap:0.55rem;font-size:0.81rem;">
+          ${catRef
+            .map(
+              (c) => `<div><strong>${escHtml(c.label)}:</strong> <span class="muted">${c.list.map((v) => escHtml(v)).join(" · ")}</span></div>`
+            )
+            .join("")}
+        </div>
+      </details>
+
       <details class="card-soft" style="padding:0.85rem 1rem;" ${state.showCast ? "open" : ""} id="castDetails">
-        <summary style="cursor:pointer;font-weight:600;font-size:0.88rem;" class="muted">Alle Charaktere & Spielregel</summary>
+        <summary style="cursor:pointer;font-weight:600;font-size:0.88rem;" class="muted">Alle Charaktere &amp; Spielregel</summary>
         <div style="margin-top:0.65rem;display:grid;gap:0.5rem;font-size:0.83rem;">
           <div style="padding:0.6rem 0.7rem;border-radius:10px;border:1px solid var(--border);line-height:1.45;">
             <strong>Wahrheitsregel:</strong> ${escHtml(p.profile.truthRule)}
@@ -1598,48 +1767,47 @@
   function renderGamePhase(p) {
     const phaseMeta = ENGINE.PHASES.find((x) => x.id === p.phase) || ENGINE.PHASES[0];
     const phaseIdx = phaseMeta.order;
-    const taskText = p.myRole.tasks[p.phase] || "";
+    const fb = (p.forensicBriefings && p.forensicBriefings[p.phase]) || null;
+    const timeBadge = phaseMeta.suggestedMinutes ? ` · ⏱ ~${phaseMeta.suggestedMinutes} Min.` : "";
 
     let phaseNarrative = "";
     if (p.phase === "onboarding") {
       phaseNarrative = `
-        <div class="badge badge-accent" style="margin-bottom:0.4rem;">Phase 1 · Onboarding</div>
-        <h2 class="font-serif-display" style="margin:0 0 0.35rem;font-size:1.55rem;">${escHtml(p.scenario.title)}</h2>
-        <p class="muted" style="margin:0;font-size:0.9rem;line-height:1.5;">${escHtml(p.scenario.settingSummary)}</p>
+        <div class="badge badge-accent" style="margin-bottom:0.4rem;">Phase 1 · Onboarding${timeBadge}</div>
+        <h2 class="font-serif-display" style="margin:0 0 0.45rem;font-size:1.55rem;">${escHtml(p.scenario.title)}</h2>
+        <div class="muted" style="font-size:0.9rem;line-height:1.55;white-space:pre-line;">${escHtml(p.scenario.settingSummary)}</div>
       `;
     } else if (p.phase === "vor_der_tat") {
       phaseNarrative = `
-        <div class="badge badge-accent" style="margin-bottom:0.4rem;">Phase 2 · Vor der Tat</div>
-        <h2 class="font-serif-display" style="margin:0 0 0.35rem;font-size:1.45rem;">Die Ruhe vor dem Sturm</h2>
-        <p class="muted" style="margin:0;font-size:0.9rem;line-height:1.5;">
-          Noch ist nichts geschehen. Bewegt euch in euren Rollen, erledigt eure kleine soziale Aufgabe und beobachtet genau, wer sich merkwürdig verhält.
-        </p>
+        <div class="badge badge-accent" style="margin-bottom:0.4rem;">Phase 2 · Vor der Tat${timeBadge}</div>
+        <h2 class="font-serif-display" style="margin:0 0 0.4rem;font-size:1.45rem;">Die Ruhe vor dem Sturm</h2>
+        <p style="margin:0;font-size:0.91rem;line-height:1.55;">${escHtml(p.scenario.preCrimeEvent || "Noch ist nichts geschehen. Spielt eure Beziehungen aus und erledigt eure Aufgaben.")}</p>
       `;
     } else if (p.phase === "tat") {
       phaseNarrative = `
-        <div class="badge badge-danger" style="margin-bottom:0.4rem;">Phase 3 · ${escHtml(p.profile.crimeNoun)}</div>
-        <h2 class="font-serif-display" style="margin:0 0 0.4rem;font-size:1.5rem;">${escHtml(p.victimInfoPublic.name)}</h2>
+        <div class="badge badge-danger" style="margin-bottom:0.4rem;">Phase 3 · ${escHtml(p.profile.crimeNoun)}${timeBadge}</div>
+        <h2 class="font-serif-display" style="margin:0 0 0.35rem;font-size:1.5rem;">${escHtml(p.victimInfoPublic.name)}</h2>
         <div class="muted" style="font-size:0.8rem;margin-bottom:0.45rem;">${escHtml(p.victimInfoPublic.role)}</div>
-        <p style="margin:0 0 0.55rem;font-size:0.92rem;line-height:1.5;">${escHtml(p.scenario.crimeIntro)}</p>
-        <p class="muted" style="margin:0;font-size:0.85rem;line-height:1.45;">${escHtml(p.victimInfoPublic.bio)}</p>
+        <p style="margin:0 0 0.55rem;font-size:0.92rem;line-height:1.52;">${escHtml(p.scenario.crimeIntro)}</p>
+        ${fb ? `<div class="card-soft" style="padding:0.7rem 0.85rem;margin-top:0.5rem;font-size:0.86rem;line-height:1.48;"><strong>${escHtml(fb.title)}:</strong> ${escHtml(fb.text)}</div>` : ""}
       `;
     } else if (p.phase === "runde_1") {
       phaseNarrative = `
-        <div class="badge badge-accent" style="margin-bottom:0.4rem;">Ermittlungsrunde 1 · Alibis & Orte</div>
-        <h2 class="font-serif-display" style="margin:0 0 0.3rem;font-size:1.4rem;">Wer war wirklich wo?</h2>
-        <p class="muted" style="margin:0;font-size:0.88rem;line-height:1.45;">Teilt eure ersten Hinweise. Fokus dieser Runde sind Orte und Zeitfenster — nach dieser Runde bleiben bewusst noch mehrere Verdächtige übrig!</p>
+        <div class="badge badge-accent" style="margin-bottom:0.4rem;">Ermittlungsrunde 1 · Bestandsaufnahme${timeBadge}</div>
+        <h2 class="font-serif-display" style="margin:0 0 0.35rem;font-size:1.4rem;">${escHtml(fb?.title || "Alle bleiben noch im Rennen!")}</h2>
+        <p class="muted" style="margin:0;font-size:0.89rem;line-height:1.5;">${escHtml(fb?.text || "Klärt Aufenthaltsorte, Alibis und Beziehungen — in Runde 1 scheidet noch niemand aus!")}</p>
       `;
     } else if (p.phase === "runde_2") {
       phaseNarrative = `
-        <div class="badge badge-accent" style="margin-bottom:0.4rem;">Ermittlungsrunde 2 · Indizien & Spuren</div>
-        <h2 class="font-serif-display" style="margin:0 0 0.3rem;font-size:1.4rem;">Neues Beweisstück entdeckt!</h2>
-        <p class="muted" style="margin:0;font-size:0.88rem;line-height:1.45;">Das entscheidende Indiz (${escHtml(p.profile.itemLabel)}) ist bekannt: <strong>${escHtml(p.crimeFacts.geg || "")}</strong>. Kombiniert die neuen Spuren mit Runde 1.</p>
+        <div class="badge badge-accent" style="margin-bottom:0.4rem;">Ermittlungsrunde 2 · Forensik #2${timeBadge}</div>
+        <h2 class="font-serif-display" style="margin:0 0 0.35rem;font-size:1.4rem;">${escHtml(fb?.title || "Neue Tat-Fakten entdeckt!")}</h2>
+        <p class="muted" style="margin:0;font-size:0.89rem;line-height:1.5;">${escHtml(fb?.text || "Kombiniert die neuen Hinweise mit Runde 1.")}</p>
       `;
     } else if (p.phase === "runde_3") {
       phaseNarrative = `
-        <div class="badge badge-danger" style="margin-bottom:0.4rem;">Ermittlungsrunde 3 · Das Motiv</div>
-        <h2 class="font-serif-display" style="margin:0 0 0.3rem;font-size:1.4rem;">Die letzten Puzzleteile</h2>
-        <p class="muted" style="margin:0;font-size:0.88rem;line-height:1.45;">Das wahre Motiv steht fest: <strong>${escHtml(p.crimeFacts.motiv || "")}</strong>. Mit allen Hinweisen zusammen ist exakt 1 Person eindeutig überführbar!</p>
+        <div class="badge badge-danger" style="margin-bottom:0.4rem;">Ermittlungsrunde 3 · Forensik #3${timeBadge}</div>
+        <h2 class="font-serif-display" style="margin:0 0 0.35rem;font-size:1.4rem;">${escHtml(fb?.title || "Die letzten Puzzleteile")}</h2>
+        <p class="muted" style="margin:0;font-size:0.89rem;line-height:1.5;">${escHtml(fb?.text || "Mit allen Hinweisen zusammen ist exakt 1 Person eindeutig überführbar!")}</p>
       `;
     }
 
@@ -1650,14 +1818,7 @@
       </section>
       ${renderCrimeFactsStrip(p)}
       ${renderMyRoleCard(p)}
-      ${
-        taskText
-          ? `<section class="card-soft" style="padding:0.8rem 0.95rem;margin-bottom:0.9rem;border-left:3px solid var(--accent);">
-              <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.06em;color:var(--accent);margin-bottom:0.2rem;">DEINE AUFGABE IN DIESER PHASE</div>
-              <div style="font-size:0.9rem;line-height:1.45;">${escHtml(taskText)}</div>
-            </section>`
-          : ""
-      }
+      ${renderPhasePlanCard(p)}
       ${renderCluesSection(p, phaseIdx)}
       ${renderNotebookAndCast(p)}
     `;
@@ -1678,6 +1839,26 @@
         render();
       };
     }
+
+    document.querySelectorAll(".goal-check").forEach((cb) => {
+      cb.onchange = () => {
+        const gKey = cb.getAttribute("data-gkey");
+        const nb = loadNotebook();
+        nb.doneGoals[gKey] = cb.checked;
+        saveNotebook(nb);
+        render();
+      };
+    });
+
+    document.querySelectorAll(".clue-read-check").forEach((cb) => {
+      cb.onchange = () => {
+        const cid = cb.getAttribute("data-cid");
+        const nb = loadNotebook();
+        nb.readClues[cid] = cb.checked;
+        saveNotebook(nb);
+        render();
+      };
+    });
 
     document.querySelectorAll(".clue-tab-btn").forEach((btn) => {
       btn.onclick = () => {
@@ -1711,6 +1892,15 @@
       };
     });
 
+    document.querySelectorAll(".person-note-input").forEach((inp) => {
+      inp.oninput = () => {
+        const pidx = inp.getAttribute("data-pidx");
+        const nb = loadNotebook();
+        nb.personNotes[pidx] = inp.value;
+        saveNotebook(nb);
+      };
+    });
+
     const freeText = document.getElementById("notebookFreeText");
     if (freeText) {
       freeText.oninput = () => {
@@ -1727,8 +1917,13 @@
       .map((c) => `<option value="${c.playerIdx}" ${String(state.showVoteForm.culpritIdx) === String(c.playerIdx) ? "selected" : ""}>${escHtml(c.name)} (${escHtml(c.role)})</option>`)
       .join("");
 
+    const zugList = p.scenario.zugaenge || [];
+    const zugOptions = zugList
+      .map((z) => `<option value="${escHtml(z)}" ${state.showVoteForm.zugang === z ? "selected" : ""}>${escHtml(z)}</option>`)
+      .join("");
+
     const gegOptions = p.scenario.gegenstaende
-      .map((g) => `<option value="${escHtml(g)}" ${state.showVoteForm.geg === g ? "selected" : ""}>${escHtml(g)}</option>`)
+      .map((g) => `<option value="${escHtml(g)}" ${state.showVoteForm.gegenstand === g ? "selected" : ""}>${escHtml(g)}</option>`)
       .join("");
 
     const motivOptions = p.scenario.motive
@@ -1738,11 +1933,10 @@
     return `
       ${renderPhaseStepper("finale")}
       <section class="card" style="padding:1.2rem;margin-bottom:0.9rem;">
-        <div class="badge badge-danger" style="margin-bottom:0.45rem;">Finale · Geheime Abstimmung</div>
-        <h2 class="font-serif-display" style="margin:0 0 0.35rem;font-size:1.55rem;">Wer war es?</h2>
+        <div class="badge badge-danger" style="margin-bottom:0.45rem;">Finale · Geheime Abstimmung · ⏱ ca. 20 Min.</div>
+        <h2 class="font-serif-display" style="margin:0 0 0.35rem;font-size:1.55rem;">Wer war es — und wie genau?</h2>
         <p class="muted" style="margin:0 0 0.8rem;font-size:0.89rem;line-height:1.45;">
-          Gib jetzt deine geheime Stimme ab. Erst wenn alle abgestimmt haben, wird der Fall mit der exakten Beweiskette enthüllt.
-          (3 Punkte für ${escHtml(p.profile.culpritLabel)}, +1 Punkt für ${escHtml(p.profile.itemLabel)}, +1 Punkt für ${escHtml(p.profile.motiveLabel)}.)
+          Gib deine geheime Stimme ab (max. 6 Punkte: <strong>3 P.</strong> ${escHtml(p.profile.culpritLabel)}, <strong>+1 P.</strong> ${escHtml(p.profile.crimeLabels?.zugang || "Zugang")}, <strong>+1 P.</strong> ${escHtml(p.profile.itemLabel)}, <strong>+1 P.</strong> ${escHtml(p.profile.motiveLabel)}).
         </p>
 
         <div id="voteStatusText" class="badge badge-accent" style="margin-bottom:0.9rem;">
@@ -1759,21 +1953,32 @@
             : `
           <div style="display:grid;gap:0.85rem;">
             <div>
-              <label class="label" for="voteCulprit">Wer ist ${escHtml(p.profile.culpritLabel)}?</label>
+              <label class="label" for="voteCulprit">1. Wer ist ${escHtml(p.profile.culpritLabel)}? (3 P.)</label>
               <select id="voteCulprit" class="select">
                 <option value="">— Bitte wählen —</option>
                 ${suspectOptions}
               </select>
             </div>
+            ${
+              zugList.length > 0
+                ? `<div>
+                    <label class="label" for="voteZugang">2. ${escHtml(p.profile.crimeLabels?.zugang || "Genutzter Zugang")} (+1 P.)</label>
+                    <select id="voteZugang" class="select">
+                      <option value="">— Bitte wählen —</option>
+                      ${zugOptions}
+                    </select>
+                  </div>`
+                : ""
+            }
             <div>
-              <label class="label" for="voteGeg">${escHtml(p.profile.itemLabel)}</label>
+              <label class="label" for="voteGeg">3. ${escHtml(p.profile.itemLabel)} (+1 P.)</label>
               <select id="voteGeg" class="select">
                 <option value="">— Bitte wählen —</option>
                 ${gegOptions}
               </select>
             </div>
             <div>
-              <label class="label" for="voteMotiv">${escHtml(p.profile.motiveLabel)}</label>
+              <label class="label" for="voteMotiv">4. ${escHtml(p.profile.motiveLabel)} (+1 P.)</label>
               <select id="voteMotiv" class="select">
                 <option value="">— Bitte wählen —</option>
                 ${motivOptions}
@@ -1786,6 +1991,7 @@
       </section>
 
       ${renderCrimeFactsStrip(p)}
+      ${renderPhasePlanCard(p)}
       ${renderCluesSection(p, 5)}
       ${renderNotebookAndCast(p)}
     `;
@@ -1797,18 +2003,25 @@
     if (!submitBtn) return;
 
     const cEl = document.getElementById("voteCulprit");
+    const zEl = document.getElementById("voteZugang");
     const gEl = document.getElementById("voteGeg");
     const mEl = document.getElementById("voteMotiv");
     cEl.onchange = () => { state.showVoteForm.culpritIdx = cEl.value; };
-    gEl.onchange = () => { state.showVoteForm.geg = gEl.value; };
+    if (zEl) zEl.onchange = () => { state.showVoteForm.zugang = zEl.value; };
+    gEl.onchange = () => { state.showVoteForm.gegenstand = gEl.value; };
     mEl.onchange = () => { state.showVoteForm.motiv = mEl.value; };
 
     submitBtn.onclick = () => {
-      if (cEl.value === "" || !gEl.value || !mEl.value) {
-        showToast("Bitte wähle Person, Indiz und Motiv aus.", "err");
+      if (cEl.value === "" || (zEl && !zEl.value) || !gEl.value || !mEl.value) {
+        showToast("Bitte fülle alle Auswahlfelder für die Abstimmung aus.", "err");
         return;
       }
-      const vote = { culpritIdx: Number(cEl.value), geg: gEl.value, motiv: mEl.value };
+      const vote = {
+        culpritIdx: Number(cEl.value),
+        zugang: zEl ? zEl.value : "",
+        gegenstand: gEl.value,
+        motiv: mEl.value,
+      };
       state.myVoted = true;
 
       if (state.mode === "host" && hostRoom) {
@@ -1829,6 +2042,14 @@
   function renderReveal(p) {
     const rev = p.reveal;
     if (!rev) return `<div class="card" style="padding:1.5rem;text-align:center;">Enthüllung wird geladen...</div>`;
+    const cl = p.profile.crimeLabels || {
+      tatort: "Tatort",
+      zeitluecke: "Zeitlücke",
+      zugang: "Zugang",
+      gegenstand: "Tatmittel",
+      spur: "Spur",
+      motiv: "Motiv",
+    };
 
     const boardRows = rev.scoreboard
       .slice()
@@ -1840,6 +2061,7 @@
           <td><strong>${state.mode === "offline" ? "Du" : `#${idx + 1}`}</strong></td>
           <td>${escHtml(row.name)}${row.isCulprit ? ' <span class="badge badge-danger" style="font-size:0.65rem;">Täter*in</span>' : ""}${row.isVictim ? ' <span class="badge badge-accent" style="font-size:0.65rem;">Geist</span>' : ""}</td>
           <td>${row.hitCulprit ? "✅" : "—"}</td>
+          <td>${row.hitZugang ? "✅" : "—"}</td>
           <td>${row.hitGeg ? "✅" : "—"}</td>
           <td>${row.hitMotiv ? "✅" : "—"}</td>
           <td><strong>${row.score} P.</strong></td>
@@ -1856,20 +2078,22 @@
           ${escHtml(rev.culpritName)}
         </h2>
         <div class="muted" style="font-size:0.9rem;margin-bottom:0.95rem;">${escHtml(rev.culpritRole)}</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0.5rem;text-align:left;">
-          <div class="card" style="padding:0.6rem 0.75rem;box-shadow:none;"><span class="muted" style="font-size:0.74rem;">${escHtml(p.profile.locationLabel)}</span><br/><strong>${escHtml(rev.crimeFacts.ort)}</strong></div>
-          <div class="card" style="padding:0.6rem 0.75rem;box-shadow:none;"><span class="muted" style="font-size:0.74rem;">${escHtml(p.profile.timeLabel)}</span><br/><strong>${escHtml(rev.crimeFacts.zeit)}</strong></div>
-          <div class="card" style="padding:0.6rem 0.75rem;box-shadow:none;"><span class="muted" style="font-size:0.74rem;">${escHtml(p.profile.itemLabel)}</span><br/><strong>${escHtml(rev.crimeFacts.geg)}</strong></div>
-          <div class="card" style="padding:0.6rem 0.75rem;box-shadow:none;"><span class="muted" style="font-size:0.74rem;">${escHtml(p.profile.motiveLabel)}</span><br/><strong>${escHtml(rev.crimeFacts.motiv)}</strong></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0.5rem;text-align:left;">
+          ${["tatort", "zeitluecke", "zugang", "gegenstand", "spur", "motiv"]
+            .filter((k) => rev.crimeFacts[k])
+            .map(
+              (k) => `<div class="card" style="padding:0.6rem 0.75rem;box-shadow:none;"><span class="muted" style="font-size:0.74rem;">${escHtml(cl[k] || k)}</span><br/><strong>${escHtml(rev.crimeFacts[k])}</strong></div>`
+            )
+            .join("")}
         </div>
       </section>
 
       <section class="card" style="padding:1.1rem;margin-bottom:0.9rem;">
-        <h3 style="margin:0 0 0.65rem;font-size:1.02rem;">🏆 Punktestand${state.mode === "offline" ? " (dein Ergebnis)" : ""}</h3>
+        <h3 style="margin:0 0 0.65rem;font-size:1.02rem;">🏆 Punktestand${state.mode === "offline" ? " (dein Ergebnis)" : ""} (max. 6 P.)</h3>
         <div style="overflow-x:auto;">
           <table class="notebook-table">
             <thead>
-              <tr><th>Rang</th><th>Rolle</th><th>Täter*in</th><th>Indiz</th><th>Motiv</th><th>Punkte</th></tr>
+              <tr><th>Rang</th><th>Rolle</th><th>Täter*in</th><th>Zugang</th><th>Indiz</th><th>Motiv</th><th>Punkte</th></tr>
             </thead>
             <tbody>${boardRows}</tbody>
           </table>
@@ -1892,21 +2116,33 @@
       </section>
 
       <details class="card" style="padding:1rem 1.1rem;margin-bottom:1rem;">
-        <summary style="cursor:pointer;font-weight:700;font-size:0.94rem;">📋 Vollständige Wahrheitstabelle</summary>
+        <summary style="cursor:pointer;font-weight:700;font-size:0.94rem;">📋 Vollständige Wahrheitstabelle (alle 7 Kategorien)</summary>
         <div style="overflow-x:auto;margin-top:0.65rem;">
-          <table class="notebook-table">
+          <table class="notebook-table" style="min-width:740px;">
             <thead>
-              <tr><th>Person</th><th>${escHtml(p.profile.locationLabel)}</th><th>${escHtml(p.profile.timeLabel)}</th><th>${escHtml(p.profile.itemLabel)}</th><th>${escHtml(p.profile.motiveLabel)}</th></tr>
+              <tr>
+                <th>Person</th>
+                <th>Aufenthalt</th>
+                <th>Zeitlücke</th>
+                <th>Zugang</th>
+                <th>Gegenstand</th>
+                <th>Spur</th>
+                <th>Motiv</th>
+                <th>Alibi</th>
+              </tr>
             </thead>
             <tbody>
               ${rev.table
                 .map(
                   (r) => `<tr style="${r.isCulprit ? "background:var(--danger-soft);" : ""}">
-                    <td><strong>${escHtml(r.name)}</strong>${r.isCulprit ? " ⚠️" : r.isVictim ? " 👻" : ""}</td>
-                    <td>${escHtml(r.ort)}</td>
-                    <td>${escHtml(r.zeit)}</td>
-                    <td>${escHtml(r.geg)}</td>
+                    <td><strong>${escHtml(r.name)}</strong>${r.isCulprit ? " 🩸" : r.isVictim ? " 👻" : ""}</td>
+                    <td>${escHtml(r.aufenthalt)}</td>
+                    <td>${escHtml(r.zeitluecke)}</td>
+                    <td>${escHtml(r.zugang)}</td>
+                    <td>${escHtml(r.gegenstand)}</td>
+                    <td>${escHtml(r.spur)}</td>
                     <td>${escHtml(r.motiv)}</td>
+                    <td>${escHtml(r.alibi)}</td>
                   </tr>`
                 )
                 .join("")}

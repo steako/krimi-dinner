@@ -9,16 +9,29 @@
   "use strict";
 
   const PHASES = [
-    { id: "onboarding", order: 0, label: "Onboarding", shortLabel: "Start" },
-    { id: "vor_der_tat", order: 1, label: "Vor der Tat", shortLabel: "Vorspiel" },
-    { id: "tat", order: 2, label: "Die Tat", shortLabel: "Die Tat" },
-    { id: "runde_1", order: 3, label: "Ermittlungsrunde 1", shortLabel: "Runde 1" },
-    { id: "runde_2", order: 4, label: "Ermittlungsrunde 2", shortLabel: "Runde 2" },
-    { id: "runde_3", order: 5, label: "Ermittlungsrunde 3", shortLabel: "Runde 3" },
-    { id: "finale", order: 6, label: "Finale & Abstimmung", shortLabel: "Finale" },
+    { id: "onboarding", order: 0, label: "Onboarding & Rollen", shortLabel: "Start", suggestedMinutes: 15 },
+    { id: "vor_der_tat", order: 1, label: "Vor der Tat", shortLabel: "Vorspiel", suggestedMinutes: 20 },
+    { id: "tat", order: 2, label: "Die Tat", shortLabel: "Die Tat", suggestedMinutes: 15 },
+    { id: "runde_1", order: 3, label: "Ermittlungsrunde 1", shortLabel: "Runde 1", suggestedMinutes: 30 },
+    { id: "runde_2", order: 4, label: "Ermittlungsrunde 2", shortLabel: "Runde 2", suggestedMinutes: 35 },
+    { id: "runde_3", order: 5, label: "Ermittlungsrunde 3", shortLabel: "Runde 3", suggestedMinutes: 35 },
+    { id: "finale", order: 6, label: "Finale & Abstimmung", shortLabel: "Finale", suggestedMinutes: 20 },
   ];
 
-  const ATTR_KEYS = ["ort", "zeit", "geg", "motiv"];
+  // Alle 7 Kategorien auf jeder Rollenkarte
+  const ATTR_KEYS = ["aufenthalt", "zeitluecke", "zugang", "gegenstand", "spur", "motiv", "alibi"];
+  // Die 5 forensischen Tat-Kriterien (exakt der/die Täter*in erfüllt alle 5 gemeinsam)
+  const CRIME_ATTR_KEYS = ["zeitluecke", "zugang", "gegenstand", "spur", "motiv"];
+
+  const ATTR_TO_DOMAIN_FIELD = {
+    aufenthalt: "orte",
+    zeitluecke: "zeitfenster",
+    zugang: "zugaenge",
+    gegenstand: "gegenstaende",
+    spur: "spuren",
+    motiv: "motive",
+    alibi: "alibis",
+  };
 
   // Deterministischer PRNG (Mulberry32)
   function createRng(seed) {
@@ -46,11 +59,17 @@
   }
 
   function randomOther(max, exclude, rng) {
+    if (max <= 1) return 0;
     const choices = [];
     for (let i = 0; i < max; i++) {
       if (i !== exclude) choices.push(i);
     }
     return pick(choices, rng);
+  }
+
+  function getDomainValues(scenario, attr) {
+    const field = ATTR_TO_DOMAIN_FIELD[attr];
+    return (field && Array.isArray(scenario[field]) ? scenario[field] : []) || [];
   }
 
   // Exakte Wahrheitsprüfung jedes Hinweistyps gegen den wahren Zustand
@@ -74,32 +93,31 @@
       case "AT_LEAST_ONE_EQ":
         return clue.ps.some((p) => suspects[p][clue.attr] === clue.val);
       case "CROSS_EQ_IMPLIES_NEQ":
-        // Wenn eine Person attrA === valA hat, dann hat sie NICHT attrB === valB
         return suspects.every((s) => !(s[clue.attrA] === clue.valA && s[clue.attrB] === clue.valB));
-      case "ALIBI_SAFE_ATTR":
-        // Bestätigt für zwei Verdächtige, dass mindestens eine der genannten Aussagen wahr ist (beide sind wahr)
-        return suspects[clue.p1][clue.attr1] === clue.val1 || suspects[clue.p2][clue.attr2] === clue.val2;
+      case "EXTERNAL_TEXT":
+        return true;
       default:
         throw new Error(`Unbekannter Hinweistyp: ${clue.type}`);
     }
   }
 
-  // Exakter Bitmask-Domain-Solver: bestimmt alle noch möglichen Täter
+  // Exakter Bitmask-Domain-Solver über alle 7 Kategorien
   function solvePossibleCulprits(suspectCount, domainSizes, crime, clues, activeAttrs) {
     const dom = {};
     for (const attr of ATTR_KEYS) {
-      const fullMask = (1 << domainSizes[attr]) - 1;
+      const size = domainSizes[attr] || 1;
+      const fullMask = size >= 31 ? 0x7fffffff : (1 << size) - 1;
       dom[attr] = new Int32Array(suspectCount).fill(fullMask);
     }
 
-    // Statische Constraint-Propagation (Fixpunkt)
     let changed = true;
     let iter = 0;
-    while (changed && iter < 40) {
+    while (changed && iter < 48) {
       changed = false;
       iter++;
 
       for (const c of clues) {
+        if (!c || c.type === "EXTERNAL_TEXT") continue;
         if (c.type === "PERSON_EQ") {
           const bit = 1 << c.val;
           const next = dom[c.attr][c.p] & bit;
@@ -193,7 +211,7 @@
       }
     }
 
-    const attrsToCheck = activeAttrs || ATTR_KEYS;
+    const attrsToCheck = (activeAttrs || CRIME_ATTR_KEYS).filter((a) => crime[a] !== undefined && crime[a] >= 0);
     const possibleCulprits = [];
     for (let s = 0; s < suspectCount; s++) {
       let ok = true;
@@ -210,94 +228,197 @@
     return { contradiction: false, possibleCulprits, domains: dom };
   }
 
+  function formatCrossPhrase(attr, val, isCondition) {
+    switch (attr) {
+      case "aufenthalt":
+        return isCondition ? `sich vor der Tat in „${val}“ aufhielt` : `vor der Tat in „${val}“`;
+      case "zeitluecke":
+        return isCondition ? `die Zeitlücke ${val} hatte` : `die Zeitlücke ${val}`;
+      case "zugang":
+        return isCondition ? `den Zugang „${val}“ nutzte` : `den Zugang „${val}“`;
+      case "gegenstand":
+        return isCondition ? `„${val}“ bei sich trug` : `„${val}“ bei sich`;
+      case "spur":
+        return isCondition ? `die Spur „${val}“ aufwies` : `die Spur „${val}“`;
+      case "motiv":
+        return isCondition ? `den Konflikt/Grund „${val}“` + " hatte" : `den Grund „${val}“`;
+      case "alibi":
+        return isCondition ? `den Alibi-Status „${val}“ hatte` : `den Alibi-Status „${val}“`;
+      default:
+        return `„${val}“`;
+    }
+  }
+
   function renderClueText(clue, suspectNames, scenario, profile) {
     const pName = (idx) => suspectNames[idx];
     const valLabel = (attr, val) => {
-      if (attr === "ort") return scenario.orte[val];
-      if (attr === "zeit") return scenario.zeitfenster[val];
-      if (attr === "geg") return scenario.gegenstaende[val];
-      if (attr === "motiv") return scenario.motive[val];
-      return String(val);
+      const list = getDomainValues(scenario, attr);
+      return list[val] !== undefined ? list[val] : String(val);
     };
     const isFamily = profile.id === "familie";
 
     switch (clue.type) {
       case "PERSON_EQ":
-        if (clue.attr === "ort") return `${pName(clue.p)} war sicher im/auf dem Bereich „${valLabel("ort", clue.val)}“.`;
-        if (clue.attr === "zeit") return `${pName(clue.p)} war eindeutig im Zeitfenster ${valLabel("zeit", clue.val)} unterwegs.`;
-        if (clue.attr === "geg") return `${pName(clue.p)} hatte eindeutig „${valLabel("geg", clue.val)}“ dabei.`;
-        return `${pName(clue.p)} hatte nachweislich folgendes Motiv: „${valLabel("motiv", clue.val)}“.`;
+        switch (clue.attr) {
+          case "aufenthalt":
+            return `Zeugen-Aussage: ${pName(clue.p)} hielt sich kurz vor dem Vorfall eindeutig im Bereich „${valLabel("aufenthalt", clue.val)}“ auf.`;
+          case "zeitluecke":
+            return `Zeit-Protokoll: ${pName(clue.p)} war nachweislich genau im Fenster ${valLabel("zeitluecke", clue.val)} unbeobachtet.`;
+          case "zugang":
+            return `Zugangs-Spur: ${pName(clue.p)} benutzte eindeutig den Weg „${valLabel("zugang", clue.val)}“.`;
+          case "gegenstand":
+            return `Beobachtung: ${pName(clue.p)} trug eindeutig „${valLabel("gegenstand", clue.val)}“ bei sich.`;
+          case "spur":
+            return `Detail-Befund: An ${pName(clue.p)} wurde eindeutig „${valLabel("spur", clue.val)}“ bemerkt.`;
+          case "motiv":
+            return `Hintergrund-Fakt: Bei ${pName(clue.p)} traf eindeutig das Motiv „${valLabel("motiv", clue.val)}“ zu.`;
+          case "alibi":
+            return `Alibi-Check: Für ${pName(clue.p)} gilt sicher: „${valLabel("alibi", clue.val)}“.`;
+          default:
+            return `${pName(clue.p)} hatte: „${valLabel(clue.attr, clue.val)}“.`;
+        }
 
       case "PERSON_NEQ":
-        if (clue.attr === "ort") return `${pName(clue.p)} war NICHT im/auf dem Bereich „${valLabel("ort", clue.val)}“.`;
-        if (clue.attr === "zeit") return `${pName(clue.p)} war im Zeitfenster ${valLabel("zeit", clue.val)} NICHT am Tatgeschehen (sicheres Alibi).`;
-        if (clue.attr === "geg") return `${pName(clue.p)} hatte NICHT „${valLabel("geg", clue.val)}“ dabei.`;
-        return `${pName(clue.p)} hatte NICHT das Motiv „${valLabel("motiv", clue.val)}“.`;
+        switch (clue.attr) {
+          case "aufenthalt":
+            return `${pName(clue.p)} war vor der Tat NICHT im Bereich „${valLabel("aufenthalt", clue.val)}“.`;
+          case "zeitluecke":
+            return `${pName(clue.p)} hatte NICHT die unbeobachtete Zeitlücke ${valLabel("zeitluecke", clue.val)}.`;
+          case "zugang":
+            return `${pName(clue.p)} hatte NICHT den Zugang „${valLabel("zugang", clue.val)}“.`;
+          case "gegenstand":
+            return `${pName(clue.p)} trug NICHT „${valLabel("gegenstand", clue.val)}“ bei sich.`;
+          case "spur":
+            return `An ${pName(clue.p)} gab es NICHT die Spur „${valLabel("spur", clue.val)}“.`;
+          case "motiv":
+            return `${pName(clue.p)} hatte NICHT das Motiv „${valLabel("motiv", clue.val)}“.`;
+          case "alibi":
+            return `Für ${pName(clue.p)} trifft NICHT zu: „${valLabel("alibi", clue.val)}“.`;
+          default:
+            return `${pName(clue.p)} hatte NICHT „${valLabel(clue.attr, clue.val)}“.`;
+        }
 
-      case "PERSON_IN_PAIR":
-        if (clue.attr === "ort")
-          return `${pName(clue.p)} hielt sich entweder in „${valLabel("ort", clue.v1)}“ oder in „${valLabel("ort", clue.v2)}“ auf.`;
-        if (clue.attr === "zeit")
-          return `${pName(clue.p)} war entweder um ${valLabel("zeit", clue.v1)} oder um ${valLabel("zeit", clue.v2)} unterwegs.`;
-        if (clue.attr === "geg")
-          return `${pName(clue.p)} hatte entweder „${valLabel("geg", clue.v1)}“ oder „${valLabel("geg", clue.v2)}“ bei sich.`;
-        return `${pName(clue.p)} hatte entweder das Motiv „${valLabel("motiv", clue.v1)}“ oder „${valLabel("motiv", clue.v2)}“.`;
+      case "PERSON_IN_PAIR": {
+        const v1 = valLabel(clue.attr, clue.v1);
+        const v2 = valLabel(clue.attr, clue.v2);
+        switch (clue.attr) {
+          case "aufenthalt":
+            return `${pName(clue.p)} wurde entweder in „${v1}“ oder in „${v2}“ gesehen.`;
+          case "zeitluecke":
+            return `${pName(clue.p)}s unbeobachtete Zeitlücke lag entweder bei ${v1} oder bei ${v2}.`;
+          case "zugang":
+            return `${pName(clue.p)} nutzte entweder „${v1}“ oder „${v2}“.`;
+          case "gegenstand":
+            return `${pName(clue.p)} hatte entweder „${v1}“ oder „${v2}“ dabei.`;
+          case "spur":
+            return `An ${pName(clue.p)} zeigte sich entweder „${v1}“ oder „${v2}“.`;
+          case "motiv":
+            return `${pName(clue.p)} hatte entweder den Grund „${v1}“ oder „${v2}“.`;
+          case "alibi":
+            return `Zu ${pName(clue.p)}s Alibi passt entweder „${v1}“ oder „${v2}“.`;
+          default:
+            return `${pName(clue.p)}: entweder „${v1}“ oder „${v2}“.`;
+        }
+      }
 
-      case "PERSON_NEQ_PAIR":
-        if (clue.attr === "ort")
-          return `${pName(clue.p)} war weder in „${valLabel("ort", clue.v1)}“ noch in „${valLabel("ort", clue.v2)}“.`;
-        if (clue.attr === "zeit")
-          return `${pName(clue.p)} war weder um ${valLabel("zeit", clue.v1)} noch um ${valLabel("zeit", clue.v2)} aktiv.`;
-        if (clue.attr === "geg")
-          return `${pName(clue.p)} hatte weder „${valLabel("geg", clue.v1)}“ noch „${valLabel("geg", clue.v2)}“.`;
-        return `${pName(clue.p)} hatte weder das Motiv „${valLabel("motiv", clue.v1)}“ noch „${valLabel("motiv", clue.v2)}“.`;
+      case "PERSON_NEQ_PAIR": {
+        const v1 = valLabel(clue.attr, clue.v1);
+        const v2 = valLabel(clue.attr, clue.v2);
+        return `${pName(clue.p)} hatte weder „${v1}“ noch „${v2}“ (${profile.attrLabels?.[clue.attr] || clue.attr}).`;
+      }
 
       case "SAME_ATTR":
-        if (clue.attr === "ort") return `${pName(clue.p1)} und ${pName(clue.p2)} waren zur selben Zeit am selben Ort.`;
-        if (clue.attr === "zeit") return `${pName(clue.p1)} und ${pName(clue.p2)} waren im selben Zeitfenster unterwegs.`;
-        if (clue.attr === "geg") return `${pName(clue.p1)} und ${pName(clue.p2)} führten die gleiche Art Gegenstand/Spur mit sich.`;
-        return `${pName(clue.p1)} und ${pName(clue.p2)} hatten dasselbe Motiv.`;
+        switch (clue.attr) {
+          case "aufenthalt":
+            return `${pName(clue.p1)} und ${pName(clue.p2)} hielten sich vor dem Vorfall im selben Bereich auf.`;
+          case "zeitluecke":
+            return `${pName(clue.p1)} und ${pName(clue.p2)} hatten dieselbe unbeobachtete Zeitlücke.`;
+          case "zugang":
+            return `${pName(clue.p1)} und ${pName(clue.p2)} nutzten denselben Zugangsweg.`;
+          case "gegenstand":
+            return `${pName(clue.p1)} und ${pName(clue.p2)} führten dieselbe Art Gegenstand mit sich.`;
+          case "spur":
+            return `An ${pName(clue.p1)} und ${pName(clue.p2)} fand sich dieselbe auffällige Spur.`;
+          case "motiv":
+            return `${pName(clue.p1)} und ${pName(clue.p2)} teilten dasselbe Motiv.`;
+          case "alibi":
+            return `${pName(clue.p1)} und ${pName(clue.p2)} haben denselben Alibi-Status.`;
+          default:
+            return `${pName(clue.p1)} und ${pName(clue.p2)} stimmen bei „${clue.attr}“ überein.`;
+        }
 
       case "DIFF_ATTR":
-        if (clue.attr === "ort") return `${pName(clue.p1)} und ${pName(clue.p2)} waren garantiert an verschiedenen Orten.`;
-        if (clue.attr === "zeit") return `${pName(clue.p1)} und ${pName(clue.p2)} waren in unterschiedlichen Zeitfenstern unterwegs.`;
-        if (clue.attr === "geg") return `${pName(clue.p1)} und ${pName(clue.p2)} hatten unterschiedliche Gegenstände/Spuren.`;
-        return `${pName(clue.p1)} und ${pName(clue.p2)} hatten unterschiedliche Motive.`;
+        switch (clue.attr) {
+          case "aufenthalt":
+            return `${pName(clue.p1)} und ${pName(clue.p2)} hielten sich garantiert in verschiedenen Bereichen auf.`;
+          case "zeitluecke":
+            return `${pName(clue.p1)} und ${pName(clue.p2)} hatten unterschiedliche Zeitlücken.`;
+          case "zugang":
+            return `${pName(clue.p1)} und ${pName(clue.p2)} nutzten unterschiedliche Zugangswege.`;
+          case "gegenstand":
+            return `${pName(clue.p1)} und ${pName(clue.p2)} hatten unterschiedliche Gegenstände dabei.`;
+          case "spur":
+            return `An ${pName(clue.p1)} und ${pName(clue.p2)} zeigten sich unterschiedliche Spuren.`;
+          case "motiv":
+            return `${pName(clue.p1)} und ${pName(clue.p2)} hatten unterschiedliche Motive.`;
+          case "alibi":
+            return `${pName(clue.p1)} und ${pName(clue.p2)} haben unterschiedliche Alibi-Status.`;
+          default:
+            return `${pName(clue.p1)} und ${pName(clue.p2)} unterscheiden sich bei „${clue.attr}“.`;
+        }
 
       case "GROUP_NEQ": {
         const names = clue.ps.map(pName).join(" und ");
-        if (clue.attr === "ort") return `Weder ${names} waren im/auf dem Bereich „${valLabel("ort", clue.val)}“.`;
-        if (clue.attr === "zeit") return `Weder ${names} waren im Zeitfenster ${valLabel("zeit", clue.val)} ohne Alibi.`;
-        if (clue.attr === "geg") return `Weder ${names} hatten „${valLabel("geg", clue.val)}“.`;
-        return `Weder ${names} hatten das Motiv „${valLabel("motiv", clue.val)}“.`;
+        const v = valLabel(clue.attr, clue.val);
+        switch (clue.attr) {
+          case "aufenthalt":
+            return `Weder ${names} waren vor der Tat in „${v}“.`;
+          case "zeitluecke":
+            return `Weder ${names} hatten die unbeobachtete Zeitlücke ${v}.`;
+          case "zugang":
+            return `Weder ${names} nutzten den Zugang „${v}“.`;
+          case "gegenstand":
+            return `Weder ${names} trugen „${v}“ bei sich.`;
+          case "spur":
+            return `Weder bei ${names} fand sich die Spur „${v}“.`;
+          case "motiv":
+            return `Weder ${names} hatten das Motiv „${v}“.`;
+          case "alibi":
+            return `Weder bei ${names} gilt das Alibi „${v}“.`;
+          default:
+            return `Weder ${names}: „${v}“.`;
+        }
       }
 
       case "AT_LEAST_ONE_EQ": {
         const names = clue.ps.map(pName).join(" oder ");
-        if (clue.attr === "ort") return `Mindestens eine/r von ${names} war in „${valLabel("ort", clue.val)}“.`;
-        if (clue.attr === "zeit") return `Mindestens eine/r von ${names} war um ${valLabel("zeit", clue.val)} unterwegs.`;
-        if (clue.attr === "geg") return `Mindestens eine/r von ${names} hatte „${valLabel("geg", clue.val)}“.`;
-        return `Mindestens eine/r von ${names} hatte das Motiv „${valLabel("motiv", clue.val)}“.`;
+        const v = valLabel(clue.attr, clue.val);
+        switch (clue.attr) {
+          case "aufenthalt":
+            return `Mindestens eine/r von ${names} war vor dem Vorfall in „${v}“.`;
+          case "zeitluecke":
+            return `Mindestens eine/r von ${names} hatte die Zeitlücke ${v}.`;
+          case "zugang":
+            return `Mindestens eine/r von ${names} nutzte „${v}“.`;
+          case "gegenstand":
+            return `Mindestens eine/r von ${names} hatte „${v}“ bei sich.`;
+          case "spur":
+            return `Mindestens eine/r von ${names} trug die Spur „${v}“.`;
+          case "motiv":
+            return `Mindestens eine/r von ${names} hatte den Grund „${v}“.`;
+          case "alibi":
+            return `Mindestens eine/r von ${names} hat den Alibi-Status „${v}“.`;
+          default:
+            return `Mindestens eine/r von ${names}: „${v}“.`;
+        }
       }
 
       case "CROSS_EQ_IMPLIES_NEQ": {
-        const aPhrase =
-          clue.attrA === "ort"
-            ? `in „${valLabel("ort", clue.valA)}“`
-            : clue.attrA === "zeit"
-            ? `im Zeitfenster ${valLabel("zeit", clue.valA)}`
-            : clue.attrA === "geg"
-            ? `mit „${valLabel("geg", clue.valA)}“`
-            : `mit dem Motiv „${valLabel("motiv", clue.valA)}“`;
-        const bPhrase =
-          clue.attrB === "ort"
-            ? `in „${valLabel("ort", clue.valB)}“`
-            : clue.attrB === "zeit"
-            ? `im Zeitfenster ${valLabel("zeit", clue.valB)}`
-            : clue.attrB === "geg"
-            ? `„${valLabel("geg", clue.valB)}“ dabei`
-            : `das Motiv „${valLabel("motiv", clue.valB)}“`;
-        return `${isFamily ? "Spuren-Regel" : "Ermittlungs-Fakt"}: Niemand, der/die ${aPhrase} war, hatte gleichzeitig ${bPhrase}.`;
+        const aVal = valLabel(clue.attrA, clue.valA);
+        const bVal = valLabel(clue.attrB, clue.valB);
+        const aPhrase = formatCrossPhrase(clue.attrA, aVal, true);
+        const bPhrase = formatCrossPhrase(clue.attrB, bVal, false);
+        return `${isFamily ? "Spuren-Regel" : "Ermittlungs-Fakt"}: Niemand, der/die ${aPhrase}, hatte gleichzeitig ${bPhrase}.`;
       }
 
       default:
@@ -305,45 +426,330 @@
     }
   }
 
-  function buildSocialTask(phaseId, charName, otherName, profile, rng) {
+  function buildRelationshipWeb(
+    n,
+    chosenChars,
+    victimPlayerIdx,
+    victimMode,
+    culpritPlayerIdx,
+    scenario,
+    profile,
+    rng
+  ) {
+    const templates = profile.relationshipTemplates || [];
+    const targetDegree = Math.min(n - 1, n >= 8 ? 4 : 3);
+    const edgeSet = new Set();
+    const adj = Array.from({ length: n }, () => []);
+
+    const addEdge = (a, b, tpl) => {
+      if (a === b) return false;
+      const key = a < b ? `${a}-${b}` : `${b}-${a}`;
+      if (edgeSet.has(key)) return false;
+      edgeSet.add(key);
+      const flip = rng() < 0.5;
+      const first = flip ? b : a;
+      const second = flip ? a : b;
+      adj[first].push({
+        otherIdx: second,
+        otherName: chosenChars[second].name,
+        otherRole: chosenChars[second].role,
+        intensity: tpl.intensity,
+        label: tpl.label,
+        text: tpl.textA.replace(/\{OTHER\}/g, chosenChars[second].name),
+        prompt: tpl.promptA.replace(/\{OTHER\}/g, chosenChars[second].name),
+        isVictimTarget: false,
+      });
+      adj[second].push({
+        otherIdx: first,
+        otherName: chosenChars[first].name,
+        otherRole: chosenChars[first].role,
+        intensity: tpl.intensity,
+        label: tpl.label,
+        text: tpl.textB.replace(/\{OTHER\}/g, chosenChars[first].name),
+        prompt: tpl.promptB.replace(/\{OTHER\}/g, chosenChars[first].name),
+        isVictimTarget: false,
+      });
+      return true;
+    };
+
+    const byInt = {
+      3: shuffle(templates.filter((t) => t.intensity === 3), rng),
+      2: shuffle(templates.filter((t) => t.intensity === 2), rng),
+      1: shuffle(templates.filter((t) => t.intensity === 1), rng),
+    };
+    const pickTemplate = (preferredIntensity) => {
+      const pool = (byInt[preferredIntensity] && byInt[preferredIntensity].length > 0)
+        ? byInt[preferredIntensity]
+        : templates;
+      return pick(pool, rng);
+    };
+
+    // Bei Spieler-Opfer: jeder Mitspieler bekommt eine enge/angespannte Beziehung zum Opfer
+    // (ohne vor "tat" zu markieren, wer das Opfer sein wird!)
+    if (victimMode === "player" && victimPlayerIdx >= 0) {
+      for (let i = 0; i < n; i++) {
+        if (i === victimPlayerIdx) continue;
+        const intLevel = i === culpritPlayerIdx ? 3 : rng() < 0.5 ? 3 : 2;
+        addEdge(i, victimPlayerIdx, pickTemplate(intLevel));
+      }
+    }
+
+    // Ring-Grundgerüst für garantierte Verbundenheit
+    const ringOrder = shuffle(Array.from({ length: n }, (_, i) => i), rng);
+    for (let i = 0; i < n; i++) {
+      const a = ringOrder[i];
+      const b = ringOrder[(i + 1) % n];
+      addEdge(a, b, pickTemplate(i % 3 === 0 ? 3 : 2));
+    }
+
+    // Auffüllen auf targetDegree mit gemischten Intensitäten (3, 2, 1)
+    let guard = 0;
+    while (guard < 250) {
+      guard++;
+      const needy = [];
+      for (let i = 0; i < n; i++) {
+        if (adj[i].length < targetDegree) needy.push(i);
+      }
+      if (needy.length === 0) break;
+      const a = needy[0];
+      const otherNeedy = shuffle(needy.slice(1), rng);
+      let b = otherNeedy.find((c) => !edgeSet.has(a < c ? `${a}-${c}` : `${c}-${a}`));
+      if (b === undefined) {
+        // Fallback: verbinde mit beliebigem noch nicht verbundenen Mitspieler (z. B. wenn ungerade Spielerzahl)
+        const anyCandidates = shuffle(
+          Array.from({ length: n }, (_, i) => i).filter((i) => i !== a && !edgeSet.has(a < i ? `${a}-${i}` : `${i}-${a}`)),
+          rng
+        );
+        b = anyCandidates[0];
+      }
+      if (b === undefined) break;
+      const existingInts = adj[a].map((x) => x.intensity);
+      let desired = 1;
+      if (!existingInts.includes(3)) desired = 3;
+      else if (!existingInts.includes(2)) desired = 2;
+      else if (!existingInts.includes(1)) desired = 1;
+      else desired = pick([1, 2, 3], rng);
+      addEdge(a, b, pickTemplate(desired));
+    }
+
+    // Sortiere Beziehungen pro Spieler: intensivste zuerst
+    for (let i = 0; i < n; i++) {
+      adj[i].sort((x, y) => y.intensity - x.intensity);
+    }
+
+    // Individuelle Beziehung zum Opfer (für NPC-Opfer sofort sichtbar, für Player-Opfer ab "tat")
+    const victimName = victimMode === "player" && victimPlayerIdx >= 0
+      ? chosenChars[victimPlayerIdx].name
+      : scenario.npcVictim.name;
+    const rawVR = scenario.victimRelations || [];
+    const highVR = shuffle(rawVR.filter((r) => r.intensity === 3), rng);
+    const otherVR = shuffle(rawVR.filter((r) => r.intensity !== 3), rng);
+    const poolVR = highVR.slice(1).concat(otherVR);
+    const victimRelations = new Array(n).fill(null);
+
+    let vrCursor = 0;
+    for (let i = 0; i < n; i++) {
+      if (i === victimPlayerIdx) continue;
+      let vr;
+      if (i === culpritPlayerIdx && highVR.length > 0) {
+        vr = highVR[0];
+      } else {
+        vr = poolVR[vrCursor % Math.max(1, poolVR.length)] || {
+          label: "Ungelöste Spannung",
+          intensity: 2,
+          detail: "Zwischen dir und {VICTIM} gab es vor dem Abend noch offene Fragen.",
+        };
+        vrCursor++;
+      }
+      victimRelations[i] = {
+        label: vr.label,
+        intensity: vr.intensity,
+        detail: vr.detail.replace(/\{VICTIM\}/g, victimName),
+        targetName: victimName,
+      };
+    }
+
+    return { relationshipsByPlayer: adj, victimRelationsByPlayer: victimRelations };
+  }
+
+  function buildCulpritBriefing(scenario, crimeFacts, profile, rng) {
+    const coverOrt = pick(scenario.orte.filter((v) => v !== crimeFacts.tatort), rng) || scenario.orte[0];
+    const coverZeit = pick(scenario.zeitfenster.filter((v) => v !== crimeFacts.zeitluecke), rng) || scenario.zeitfenster[0];
+    const coverGeg = pick(scenario.gegenstaende.filter((v) => v !== crimeFacts.gegenstand), rng) || scenario.gegenstaende[0];
     const isFamily = profile.id === "familie";
-    if (phaseId === "onboarding") {
-      return isFamily
-        ? `Stelle dich der Runde kurz als ${charName} vor und verrate einen lustigen Spleen — aber noch nicht dein Geheimnis!`
-        : `Stelle dich kurz in der Rolle von ${charName} vor und erkläre, warum du die Einladung angenommen hast.`;
-    }
-    if (phaseId === "vor_der_tat") {
-      const options = isFamily
-        ? [
-            `Suche dir ${otherName} und frage, was er/sie vor dem großen Fest am liebsten entdecken möchte.`,
-            `Erzähle der Runde von einem kleinen Missgeschick, das dir heute schon passiert ist — ohne dein Geheimnis zu verraten.`,
-            `Mache ${otherName} ein freundliches Kompliment und merke dir genau, wer nervös wirkt!`,
-          ]
-        : [
-            `Verwickle ${otherName} in ein kurzes Gespräch und finde heraus, in welchem Verhältnis er/sie zum Gastgeber steht.`,
-            `Stoße mit ${otherName} an und lass nebenbei fallen, dass heute Abend „nicht jeder ganz ehrlich“ ist.`,
-            `Behalte ${otherName} im Auge und merke dir eine Aussage, auf die du später zurückkommen kannst.`,
-          ];
-      return pick(options, rng);
-    }
-    if (phaseId === "runde_1") {
-      return isFamily
-        ? `Teile deinen neuen Hinweis mit der Runde und frage ${otherName}, wo er/sie zuerst war!`
-        : `Lege deinen ersten Hinweis auf den Tisch und konfrontiere ${otherName} charmant mit der Frage nach dem Alibi.`;
-    }
-    if (phaseId === "runde_2") {
-      return isFamily
-        ? `Vergleiche deine Spur laut mit den anderen und prüfe, wer gerade besonders verdächtig schmunzelt.`
-        : `Bring deinen Gegenstands-/Spurenhinweis in die Diskussion ein und fordere ${otherName} auf, dazu Stellung zu nehmen.`;
-    }
-    if (phaseId === "runde_3") {
-      return isFamily
-        ? `Jetzt zählt alles! Teile deinen letzten Hinweis und sage laut, welche 2 Personen du am verdächtigsten findest.`
-        : `Letzte Runde: Setze dein entscheidendes Indiz ein und benenne vor der Abstimmung deinen stärksten Verdacht — inklusive Motiv!`;
-    }
-    return isFamily
-      ? `Gib deinen geheimen Tipp ab und diskutiere mit, bevor die Auflösung startet.`
-      : `Gib deine geheime Stimme ab. Erst wenn alle abgestimmt haben, wird der Fall enthüllt!`;
+
+    return {
+      headline: isFamily
+        ? `Du weißt von Anfang an: DU hast es gemopst!`
+        : `Du weißt von Anfang an: DU hast die Tat begangen!`,
+      summary: isFamily
+        ? `Du hast heimlich in „${crimeFacts.tatort}“ zugeschlagen — genau im Fenster ${crimeFacts.zeitluecke}, über „${crimeFacts.zugang}“, mit „${crimeFacts.gegenstand}“ (Spur: „${crimeFacts.spur}“). Dein Grund: „${crimeFacts.motiv}“.`
+        : `Du hast die Tat in „${crimeFacts.tatort}“ begangen — im Zeitfenster ${crimeFacts.zeitluecke}, über den Weg „${crimeFacts.zugang}“, mit „${crimeFacts.gegenstand}“ (Spur an dir: „${crimeFacts.spur}“). Dein wahres Motiv: „${crimeFacts.motiv}“.`,
+      ruleReminder: isFamily
+        ? `Bleib ganz gelassen! Alle App-Hinweise musst du wahrheitsgetreu vorlesen — aber mündlich darfst du ablenken, ausweichen und deine Cover-Story nutzen!`
+        : `Bleib eiskalt und gelassen! Alle App-Beweiskarten musst du wahrheitsgemäß vorlesen — aber mündlich darfst du geschickt bluffen, Fragen umlenken und Verdacht auf andere streuen.`,
+      coverStory: {
+        aufenthalt: `Behaupte mündlich, du wärst vor der Tat eher bei „${coverOrt}“ gewesen (solange keine App-Karte das Gegenteil nennt).`,
+        zeitluecke: `Lenke die Diskussion auf das Zeitfenster ${coverZeit} und hinterfrage die Zeitangaben anderer.`,
+        gegenstand: `Spiele „${crimeFacts.gegenstand}“ herunter oder frage harmlos nach „${coverGeg}“.`,
+        alibiTip: `Verwickle eine andere Person mit wackligem Alibi in Widersprüche — aber fälsche niemals eine echte App-Karte!`,
+      },
+    };
+  }
+
+  function buildForensicBriefings(scenario, crimeFacts, profile, victimDisplay) {
+    const isFamily = profile.id === "familie";
+    return {
+      tat: {
+        title: isFamily ? `Der Fundort: ${crimeFacts.tatort}` : `Erster Tatort-Befund: ${crimeFacts.tatort}`,
+        text: `${scenario.crimeSceneDetail} Sicher ist zunächst nur der Ort: „${crimeFacts.tatort}“. ${
+          victimDisplay.isPlayer
+            ? `Besonders schockierend: ${victimDisplay.name} ist das Opfer und wird ab sofort als „${profile.ghostTitle}“ Hinweise geben!`
+            : `Noch steht niemand unter konkretem Ausschluss — erst in Runde 1 sammelt ihr alle Bewegungen und Beziehungen.`
+        }`,
+      },
+      runde_1: {
+        title: "Lagebericht Runde 1: Rekonstruktion & Netz der Beziehungen",
+        text: isFamily
+          ? `Alle bleiben in dieser Runde im Spiel! Klärt zuerst, wer vor dem Vorfall in welchem Raum war, wer wen gesehen hat und welche Wetten oder Geheimnisse in der Luft lagen. Notiert euch alle Aussagen genau — in Runde 2 folgen die ersten echten Spuren!`
+          : `In dieser Runde scheidet noch niemand aus! Eure Aufgabe ist die vollständige Rekonstruktion: Wo war jede Person vor der Tat? Wie belastbar sind die Alibis? Wer hat welche Rechnung mit ${victimDisplay.name} oder untereinander offen? Eure Hinweise legen das Fundament für die Spurensuche in Runde 2.`,
+      },
+      runde_2: {
+        title: isFamily ? "Spuren-Update Runde 2: Zeit, Weg & Gegenstand!" : "Forensik-Bericht #2: Zeitlücke, Zugang & Tatmittel!",
+        text: isFamily
+          ? `Die Spurensuche hat drei wichtige Dinge entdeckt: Der Zwischenfall passierte im Zeitfenster ${crimeFacts.zeitluecke}, über den Weg „${crimeFacts.zugang}“, und die wichtige Spur war „${crimeFacts.gegenstand}“. Kombiniert das jetzt mit euren Notizen aus Runde 1!`
+          : `Die Spurensicherung bestätigt drei zentrale Tat-Fakten: Die Tat geschah im Zeitfenster ${crimeFacts.zeitluecke}, der Täter nutzte „${crimeFacts.zugang}“, und „${crimeFacts.gegenstand}“ war das entscheidende Tatmittel/Indiz. Wer nur falsche Fährten gelegt hat, fällt jetzt beim genauen Abgleich mit Runde 1 durch — doch mehrere Verdächtige bleiben noch im Rennen!`,
+      },
+      runde_3: {
+        title: isFamily ? "Letztes Spuren-Update: Das fehlende Puzzleteil!" : "Forensik-Bericht #3: Spur & Tatmotiv bestätigt!",
+        text: isFamily
+          ? `Jetzt kommt die letzte Enthüllung: Am Ort blieb das Merkmal „${crimeFacts.spur}“ zurück — und der Grund war „${crimeFacts.motiv}“! Mit allen Hinweisen zusammen gibt es nur noch genau eine Lösung.`
+          : `Das finale Gutachten liegt vor: Gesichert wurde die Spur „${crimeFacts.spur}“, und als echtes Tatmotiv steht „${crimeFacts.motiv}“ fest! Verbindet jetzt alle drei Runden lückenlos — exakt eine Person erfüllt alle fünf Tat-Kriterien.`,
+      },
+    };
+  }
+
+  function buildPhasePlans(pIdx, char, isVictim, isCulprit, relationships, victimRelation, crimeFacts, profile, otherNames, rng) {
+    const isFamily = profile.id === "familie";
+    const relPrimary = relationships[0];
+    const relSecondary = relationships[1] || relationships[0];
+    const pickOther = () => pick(otherNames, rng);
+    const r1Name = relPrimary ? relPrimary.otherName : pickOther();
+    const r2Name = relSecondary ? relSecondary.otherName : pickOther();
+
+    return {
+      onboarding: {
+        suggestedMinutes: PHASES[0].suggestedMinutes,
+        headline: "Ankommen, Rolle spüren & erste Kontakte knüpfen",
+        goals: [
+          `Stelle dich kurz der Runde als ${char.name} (${char.role}) vor — ohne dein Geheimnis oder deinen Status zu verraten.`,
+          `Lies deine persönliche Hintergrundgeschichte und deinen Spieltipp aufmerksam durch.`,
+          isCulprit
+            ? `Präge dir deine geheime Cover-Story ein, damit du von der ersten Minute an ruhig und glaubwürdig wirkst.`
+            : victimRelation
+            ? `Merke dir dein Verhältnis zum Gastgeber (${victimRelation.label}), ohne es sofort komplett preiszugeben.`
+            : `Achte genau darauf, wer bei der Vorstellungsrunde besonders viel oder besonders wenig sagt.`,
+        ],
+        conversationPrompt: `„Ich bin hier, weil…“ — Erfinde einen kurzen, passenden Grund für deine Anwesenheit und frage ${r1Name}, was er/sie sich vom Abend erwartet.`,
+        culpritTip: isCulprit
+          ? `Starte entspannt und freundlich! Beobachte, wer heute Abend selbst schon nervös wirkt — das sind später deine besten Ablenkungen.`
+          : null,
+      },
+      vor_der_tat: {
+        suggestedMinutes: PHASES[1].suggestedMinutes,
+        headline: "Spannungen aufbauen & Beziehungen ausspielen",
+        goals: [
+          relPrimary
+            ? `Sprich ${relPrimary.otherName} gezielt auf eure Verbindung („${relPrimary.label}“) an.`
+            : `Suche dir ${r1Name} für ein kurzes Vier-Augen-Gespräch.`,
+          relSecondary && relSecondary.otherName !== r1Name
+            ? `Prüfe im Gespräch mit ${relSecondary.otherName}, ob er/sie dir gegenüber ehrlich wirkt.`
+            : `Beobachte, welche zwei Gäste gerade auffällig leise miteinander reden.`,
+          `Bewahre dein persönliches Geheimnis — streue aber ruhig eine kleine Andeutung, um das Rollenspiel anzuheizen!`,
+        ],
+        conversationPrompt: relPrimary ? relPrimary.prompt : `Frage ${r1Name}, wer am Tisch seiner Meinung nach heute etwas zu verbergen hat.`,
+        culpritTip: isCulprit
+          ? `Nutze das Vorspiel, um Vertrauen aufzubauen! Führe ein ganz normales Gespräch mit ${r1Name}, ohne auf deine Zeitlücke oder deinen Zugang anzuspielen.`
+          : null,
+      },
+      tat: {
+        suggestedMinutes: PHASES[2].suggestedMinutes,
+        headline: isVictim
+          ? `Du übernimmst ab sofort als ${profile.ghostTitle}!`
+          : "Den Schock verdauen & erste Reaktionen prüfen",
+        goals: isVictim
+          ? [
+              `Lies deinen neuen Auftrag als ${profile.ghostTitle} kurz laut vor (ohne zu raten).`,
+              `Notiere dir sofort, wer nach der Enthüllung besonders defensiv oder übertrieben überrascht wirkt.`,
+              `Mach dich bereit: Ab Runde 1 bekommst du in jeder Runde exklusive Kernbeweise!`,
+            ]
+          : [
+              `Lies den Tatort-Bericht aufmerksam durch — bisher ist nur der Ort („${crimeFacts.tatort}“) sicher.`,
+              `Schau dir jetzt deine 7 persönlichen Fakten unten auf deiner Karte an (Aufenthalt, Zeitlücke, Zugang, Gegenstand, Spur, Motiv, Alibi).`,
+              `Teile der Runde eine erste ehrliche Einschätzung mit, wen du noch für verdächtig hältst — alle bleiben vorerst im Spiel!`,
+            ],
+        conversationPrompt: isVictim
+          ? `„Auch wenn es mich erwischt hat — ich sehe ab jetzt sehr genau hin. Wer stand zuletzt nahe bei „${crimeFacts.tatort}“?“`
+          : `Frage ${r1Name} spontan: „Wo warst du eigentlich kurz vor dem Vorfall — und hat dich dort jemand gesehen?“`,
+        culpritTip: isCulprit
+          ? `Reagiere glaubwürdig überrascht! Betone, dass der Ort „${crimeFacts.tatort}“ allein noch niemanden überführt.`
+          : null,
+      },
+      runde_1: {
+        suggestedMinutes: PHASES[3].suggestedMinutes,
+        headline: "Vollständige Bestandsaufnahme (Niemand scheidet aus!)",
+        goals: [
+          `Lies ALLE deine App-Indizien aus Runde 1 wahrheitsgetreu vor und hake sie danach ab.`,
+          `Befrage mindestens zwei Personen (${r1Name} und ${r2Name}) zu ihrem Aufenthalt vor der Tat und ihrem Alibi-Status.`,
+          `Halte dein Notizbuch sauber: In Runde 1 bleiben ALLE Verdächtigen im Rennen — eure Notizen werden gleich in Runde 2 entscheidend!`,
+        ],
+        conversationPrompt: `„Bevor wir vorschnell urteilen: Lasst uns einmal kurz für jede Person ihren Aufenthaltsort vor der Tat sammeln!“`,
+        culpritTip: isCulprit
+          ? `Stimme der Bestandsaufnahme ruhig zu und stelle selbst kluge Fragen zu den Beziehungen anderer — das lässt dich wie einen engagierten Ermittler wirken.`
+          : null,
+      },
+      runde_2: {
+        suggestedMinutes: PHASES[4].suggestedMinutes,
+        headline: "Forensik abgleichen: Zeitlücke, Zugang & Tatmittel",
+        goals: [
+          `Lies deine neuen Indizien aus Runde 2 vor und verbinde sie laut mit den Aufenthalts-Infos aus Runde 1!`,
+          `Gleiche jede Aussage gegen die drei neuen Tat-Fakten ab: ${crimeFacts.zeitluecke} · „${crimeFacts.zugang}“ · „${crimeFacts.gegenstand}“.`,
+          `Aktualisiere dein Notizbuch: Wer lässt sich jetzt sicher ausschließen — und welche Personen bleiben deine heißesten Verdächtigen?`,
+        ],
+        conversationPrompt: `„Wer konnte nach unseren Hinweisen aus Runde 1 überhaupt den Zugang ‚${crimeFacts.zugang}‘ nutzen?“`,
+        culpritTip: isCulprit
+          ? `Es wird enger! Lenke die Aufmerksamkeit geschickt auf Personen, die auch „${crimeFacts.gegenstand}“ oder eine wacklige Zeitlücke haben — aber lüge niemals über deine App-Indizien.`
+          : null,
+      },
+      runde_3: {
+        suggestedMinutes: PHASES[5].suggestedMinutes,
+        headline: "Das Finale Indizien-Duell: Spur & Motiv!",
+        goals: [
+          `Lies deine entscheidenden Hinweise aus Runde 3 vor und achte auf Verknüpfungen mit Runde 1 und 2.`,
+          `Prüfe genau die verbleibenden Finalisten anhand der Spur „${crimeFacts.spur}“ und des Motivs „${crimeFacts.motiv}“.`,
+          `Nenne vor der geheimen Abstimmung klar deinen Verdacht: Person, Zugang, ${profile.itemLabel} und Motiv!`,
+        ],
+        conversationPrompt: `„Wenn wir alle drei Runden zusammenlegen — wer passt wirklich bei allen 5 Tat-Kriterien?“`,
+        culpritTip: isCulprit
+          ? isFamily
+            ? `Letzte Chance für ein cooles Bluff-Finale! Verteidige deine Geschichte mit einem Grinsen, bevor alle geheim abstimmen.`
+            : `Letzte Chance! Bleib ruhig, stelle geschickte Gegenfragen zu einem der Finalisten und nutze jeden Zweifel vor der geheimen Abstimmung.`
+          : null,
+      },
+      finale: {
+        suggestedMinutes: PHASES[6].suggestedMinutes,
+        headline: "Geheime Abstimmung & große Enthüllung",
+        goals: [
+          `Prüfe dein Detektiv-Notizbuch ein letztes Mal in Ruhe (Täter*in, Zugang, ${profile.itemLabel}, Motiv).`,
+          `Gib deine geheime Stimme ab — niemand sieht deinen Tipp vor der Enthüllung.`,
+          `Sobald alle abgestimmt haben, erscheint die vollständige Beweiskette mit allen 7 Kategorien und dem Punktestand!`,
+        ],
+        conversationPrompt: `„Letzte Worte vor der Abstimmung: Wer traut sich, seine Theorie laut zusammenzufassen?“`,
+        culpritTip: isCulprit
+          ? `Stimme wie alle anderen geheim ab (am besten für deinen stärksten Konkurrenten) und genieß die Auflösung!`
+          : null,
+      },
+    };
   }
 
   function generateSingleAttempt({ playerCount, victimMode, profileId, scenarioId, seed, customScenario }) {
@@ -362,306 +768,435 @@
     const isPlayerVictim = victimMode === "player";
     const victimPlayerIdx = isPlayerVictim ? Math.floor(rng() * n) : -1;
 
-    // Zuordnung Player-Index -> Verdächtigen-Index (oder -1 für Spieler-Opfer)
     const suspectPlayerIndices = [];
     for (let p = 0; p < n; p++) {
       if (p !== victimPlayerIdx) suspectPlayerIndices.push(p);
     }
-    const suspectCount = suspectPlayerIndices.length; // N oder N-1
+    const suspectCount = suspectPlayerIndices.length;
 
-    const domainSizes = {
-      ort: scenario.orte.length,
-      zeit: scenario.zeitfenster.length,
-      geg: scenario.gegenstaende.length,
-      motiv: scenario.motive.length,
-    };
+    const domainSizes = {};
+    for (const attr of ATTR_KEYS) {
+      domainSizes[attr] = getDomainValues(scenario, attr).length;
+    }
 
-    // Zufällige Tat-Fakten festlegen
-    const crime = {
-      ort: Math.floor(rng() * domainSizes.ort),
-      zeit: Math.floor(rng() * domainSizes.zeit),
-      geg: Math.floor(rng() * domainSizes.geg),
-      motiv: Math.floor(rng() * domainSizes.motiv),
-    };
+    // Zufällige Tat-Fakten festlegen (Tatort separat von Aufenthalt!)
+    const tatortIdx = Math.floor(rng() * domainSizes.aufenthalt);
+    const crime = {};
+    for (const attr of CRIME_ATTR_KEYS) {
+      crime[attr] = Math.floor(rng() * domainSizes[attr]);
+    }
 
     const culpritSuspectIdx = Math.floor(rng() * suspectCount);
     const culpritPlayerIdx = suspectPlayerIndices[culpritSuspectIdx];
 
-    // Realistisches Krimi-Modell mit bewussten Red Herrings!
-    // Unschuldige erhalten gezielt Muster, damit:
-    // - ~35% sowohl Tatort als auch Tatzeit matchen (überleben Runde 1!)
-    // - einige davon sogar die Tatwaffe/Indiz matchen (überleben Runde 2 -> fallen erst in Runde 3!)
-    // - andere haben Motiv + Gegenstand, aber ein Alibi
+    // Aufenthaltsorte GLEICHMÄSSIG per gemischtem Round-Robin über alle Räume verteilen!
+    const roomOrder = shuffle(Array.from({ length: domainSizes.aufenthalt }, (_, i) => i), rng);
+    const suspectOrderForRooms = shuffle(Array.from({ length: suspectCount }, (_, i) => i), rng);
+    const assignedAufenthalt = new Array(suspectCount);
+    suspectOrderForRooms.forEach((s, idx) => {
+      assignedAufenthalt[s] = roomOrder[idx % roomOrder.length];
+    });
+
+    // Zwei Eliminationswellen (0 Ausgeschiedene in Runde 1!)
     const innocentIndices = [];
     for (let s = 0; s < suspectCount; s++) {
       if (s !== culpritSuspectIdx) innocentIndices.push(s);
     }
     const shuffledInnocents = shuffle(innocentIndices, rng);
+    const r3Count = Math.min(shuffledInnocents.length, Math.max(2, Math.ceil(suspectCount * 0.4)));
+    const r3Fails = shuffledInnocents.slice(0, r3Count);
+    const r2Fails = shuffledInnocents.slice(r3Count);
 
     const suspects = new Array(suspectCount);
     suspects[culpritSuspectIdx] = {
-      ort: crime.ort,
-      zeit: crime.zeit,
-      geg: crime.geg,
+      aufenthalt: assignedAufenthalt[culpritSuspectIdx],
+      zeitluecke: crime.zeitluecke,
+      zugang: crime.zugang,
+      gegenstand: crime.gegenstand,
+      spur: crime.spur,
       motiv: crime.motiv,
+      alibi: Math.floor(rng() * Math.min(3, domainSizes.alibi)), // Täter hat wackliges Alibi (0..2)
       tier: "culprit",
+      elimAttr: null,
     };
 
-    // Ziel-Stufen für gestaffelte Spannung über alle 3 Runden
-    const r2SurvivorsNeeded = Math.min(shuffledInnocents.length, Math.max(1, Math.floor(suspectCount / 4))); // + culprit >= 2
-    const r1ExtraSurvivorsNeeded = Math.min(
-      shuffledInnocents.length - r2SurvivorsNeeded,
-      Math.max(1, Math.ceil(suspectCount * 0.35))
-    );
+    const r2ElimPool = ["zeitluecke", "zugang", "gegenstand"];
+    const r3ElimPool = ["spur", "motiv"];
 
-    shuffledInnocents.forEach((s, idx) => {
-      if (idx < r2SurvivorsNeeded) {
-        // Top-Red-Herring: matcht Ort + Zeit + Gegenstand, scheitert NUR am Motiv (Runde 3!)
-        suspects[s] = {
-          ort: crime.ort,
-          zeit: crime.zeit,
-          geg: crime.geg,
-          motiv: randomOther(domainSizes.motiv, crime.motiv, rng),
-          tier: "r3_fail",
-          elimAttr: "motiv",
-        };
-      } else if (idx < r2SurvivorsNeeded + r1ExtraSurvivorsNeeded) {
-        // Mittlerer Red-Herring: matcht Ort + Zeit (überlebt Runde 1!), scheitert an Gegenstand (und teils Motiv)
-        const failMotivToo = rng() < 0.45;
-        suspects[s] = {
-          ort: crime.ort,
-          zeit: crime.zeit,
-          geg: randomOther(domainSizes.geg, crime.geg, rng),
-          motiv: failMotivToo ? randomOther(domainSizes.motiv, crime.motiv, rng) : crime.motiv,
-          tier: "r2_fail",
-          elimAttr: "geg",
-        };
-      } else {
-        // Früh eliminierbar in Runde 1 (Ort oder Zeit falsch), darf aber verdächtiges Motiv/Gegenstand haben!
-        const failOrt = rng() < 0.55;
-        const failZeit = !failOrt || rng() < 0.45;
-        suspects[s] = {
-          ort: failOrt ? randomOther(domainSizes.ort, crime.ort, rng) : crime.ort,
-          zeit: failZeit ? randomOther(domainSizes.zeit, crime.zeit, rng) : crime.zeit,
-          geg: rng() < 0.55 ? crime.geg : randomOther(domainSizes.geg, crime.geg, rng),
-          motiv: rng() < 0.65 ? crime.motiv : randomOther(domainSizes.motiv, crime.motiv, rng),
-          tier: "r1_fail",
-          elimAttr: failOrt ? "ort" : "zeit",
-        };
+    // Kein Klonen! Jede unschuldige Person erfüllt MAXIMAL 2 von 5 CRIME_ATTR_KEYS!
+    r2Fails.forEach((s, idx) => {
+      const elimAttr = r2ElimPool[idx % r2ElimPool.length];
+      const otherCrimeAttrs = shuffle(CRIME_ATTR_KEYS.filter((a) => a !== elimAttr), rng);
+      const matchCount = rng() < 0.55 ? 2 : 1;
+      const matchSet = new Set(otherCrimeAttrs.slice(0, matchCount));
+      const row = {
+        aufenthalt: assignedAufenthalt[s],
+        alibi: rng() < 0.55
+          ? Math.floor(rng() * Math.min(3, domainSizes.alibi))
+          : Math.min(domainSizes.alibi - 1, 3 + Math.floor(rng() * Math.max(1, domainSizes.alibi - 3))),
+        tier: "r2_fail",
+        elimAttr,
+      };
+      for (const attr of CRIME_ATTR_KEYS) {
+        row[attr] = matchSet.has(attr) ? crime[attr] : randomOther(domainSizes[attr], crime[attr], rng);
       }
+      suspects[s] = row;
+    });
+
+    r3Fails.forEach((s, idx) => {
+      const elimAttr = r3ElimPool[idx % r3ElimPool.length];
+      const otherCrimeAttrs = shuffle(CRIME_ATTR_KEYS.filter((a) => a !== elimAttr), rng);
+      const matchCount = rng() < 0.55 ? 2 : 1;
+      const matchSet = new Set(otherCrimeAttrs.slice(0, matchCount));
+      const row = {
+        aufenthalt: assignedAufenthalt[s],
+        alibi: rng() < 0.6
+          ? Math.floor(rng() * Math.min(3, domainSizes.alibi))
+          : Math.min(domainSizes.alibi - 1, 3 + Math.floor(rng() * Math.max(1, domainSizes.alibi - 3))),
+        tier: "r3_fail",
+        elimAttr,
+      };
+      for (const attr of CRIME_ATTR_KEYS) {
+        row[attr] = matchSet.has(attr) ? crime[attr] : randomOther(domainSizes[attr], crime[attr], rng);
+      }
+      suspects[s] = row;
     });
 
     const truthState = { suspects, crime, domainSizes };
     const suspectNames = suspectPlayerIndices.map((pIdx) => chosenChars[pIdx].name);
 
-    // Für jeden unschuldigen Verdächtigen bauen wir einen garantierten, abwechslungsreichen Kernbeweis
-    // (einzelner Ausschluss, Paar-Ausschluss, Gruppen-Ausschluss, Cross-Ausschluss, oder DIFF/IN_PAIR)
-    const r1CoreClues = [];
-    const r2CoreClues = [];
-    const r3CoreClues = [];
+    const roundClues = { 1: [], 2: [], 3: [] };
+    const seenKeys = new Set();
 
-    function pushClue(targetArr, clueObj) {
-      if (!evaluateClueTruth(clueObj, truthState)) {
-        throw new Error(`Solver-Fehler: Erzeugter Hinweis ist falsch! ${JSON.stringify(clueObj)}`);
-      }
-      targetArr.push(clueObj);
+    function clueKey(c) {
+      const clone = {
+        type: c.type,
+        attr: c.attr,
+        attrA: c.attrA,
+        attrB: c.attrB,
+        p: c.p,
+        p1: c.p1,
+        p2: c.p2,
+        ps: c.ps ? c.ps.slice().sort((a, b) => a - b) : undefined,
+        val: c.val,
+        v1: c.v1,
+        v2: c.v2,
+        valA: c.valA,
+        valB: c.valB,
+      };
+      return JSON.stringify(clone);
     }
 
-    function createEliminationClueFor(s, attr, allSameTierOthers) {
+    const r3ProtectedSet = new Set([culpritSuspectIdx, ...r3Fails]);
+
+    function canAddSafely(roundNum, clue) {
+      if (!evaluateClueTruth(clue, truthState)) return false;
+      const k = clueKey(clue);
+      if (seenKeys.has(k)) return false;
+
+      // Anti-Spoiler: kein einzelner Hinweis darf den Täter isolieren
+      const single = solvePossibleCulprits(suspectCount, domainSizes, crime, [clue], CRIME_ATTR_KEYS);
+      if (single.contradiction || single.possibleCulprits.length <= 1) return false;
+
+      if (roundNum === 1) {
+        const testR1 = roundClues[1].concat([clue]);
+        const res1 = solvePossibleCulprits(suspectCount, domainSizes, crime, testR1, CRIME_ATTR_KEYS);
+        if (res1.contradiction || res1.possibleCulprits.length !== suspectCount) return false;
+        const testR12 = testR1.concat(roundClues[2]);
+        const res12 = solvePossibleCulprits(suspectCount, domainSizes, crime, testR12, CRIME_ATTR_KEYS);
+        if (res12.contradiction) return false;
+        for (const prot of r3ProtectedSet) {
+          if (!res12.possibleCulprits.includes(prot)) return false;
+        }
+      } else if (roundNum === 2) {
+        const testR12 = roundClues[1].concat(roundClues[2], [clue]);
+        const res12 = solvePossibleCulprits(suspectCount, domainSizes, crime, testR12, CRIME_ATTR_KEYS);
+        if (res12.contradiction) return false;
+        for (const prot of r3ProtectedSet) {
+          if (!res12.possibleCulprits.includes(prot)) return false;
+        }
+      } else {
+        const testAll = roundClues[1].concat(roundClues[2], roundClues[3], [clue]);
+        const resAll = solvePossibleCulprits(suspectCount, domainSizes, crime, testAll, CRIME_ATTR_KEYS);
+        if (resAll.contradiction || !resAll.possibleCulprits.includes(culpritSuspectIdx)) return false;
+      }
+      return true;
+    }
+
+    function addClue(roundNum, clue) {
+      if (!canAddSafely(roundNum, clue)) return false;
+      seenKeys.add(clueKey(clue));
+      roundClues[roundNum].push(clue);
+      return true;
+    }
+
+    // Schritt 1: Welle R2 (r2Fails) bauen — inkl. 2-Schritt-Ketten (R1 Aufenthalt/Alibi -> R2 CROSS_EQ_IMPLIES_NEQ!)
+    const r2Covered = new Set();
+    for (const s of r2Fails) {
+      if (r2Covered.has(s)) continue;
+      const attr = suspects[s].elimAttr;
       const trueVal = suspects[s][attr];
       const crimeVal = crime[attr];
       const roll = rng();
+      let placed = false;
 
-      // 1. Gruppen-Ausschluss mit einem anderen Unschuldigen, der crimeVal ebenfalls nicht hat
-      if (roll < 0.24 && allSameTierOthers.length > 0) {
-        const partner = pick(allSameTierOthers, rng);
-        const clue = { type: "GROUP_NEQ", attr, ps: [s, partner], val: crimeVal, targetSuspects: [s, partner], core: true };
-        if (evaluateClueTruth(clue, truthState)) return clue;
+      // A) 2-Schritt-Cross-Round-Kette (~35%)
+      if (roll < 0.35) {
+        const anchorAttr = rng() < 0.65 ? "aufenthalt" : "alibi";
+        const anchorVal = suspects[s][anchorAttr];
+        const step2 = {
+          type: "CROSS_EQ_IMPLIES_NEQ",
+          attrA: anchorAttr,
+          valA: anchorVal,
+          attrB: attr,
+          valB: crimeVal,
+          core: true,
+        };
+        const step1 = {
+          type: "PERSON_EQ",
+          attr: anchorAttr,
+          p: s,
+          val: anchorVal,
+          core: true,
+        };
+        if (evaluateClueTruth(step2, truthState) && evaluateClueTruth(step1, truthState)) {
+          const step1Already = seenKeys.has(clueKey(step1));
+          const step1Ok = step1Already || canAddSafely(1, step1);
+          if (step1Ok) {
+            if (!step1Already) addClue(1, step1);
+            if (addClue(2, step2)) {
+              placed = true;
+              r2Covered.add(s);
+            }
+          }
+        }
       }
 
-      // 2. Entweder-Oder (PERSON_IN_PAIR) ohne den Tat-Wert
-      if (roll < 0.44 && domainSizes[attr] >= 3) {
+      // B) Gruppen-Ausschluss mit einem anderen r2Fail
+      if (!placed && roll < 0.60) {
+        const partners = r2Fails.filter(
+          (o) => o !== s && !r2Covered.has(o) && suspects[o][attr] !== crimeVal
+        );
+        if (partners.length > 0) {
+          const partner = pick(partners, rng);
+          const clue = { type: "GROUP_NEQ", attr, ps: [s, partner], val: crimeVal, core: true };
+          if (addClue(2, clue)) {
+            placed = true;
+            r2Covered.add(s);
+            r2Covered.add(partner);
+          }
+        }
+      }
+
+      // C) Entweder-Oder ohne den Tat-Wert
+      if (!placed && roll < 0.76 && domainSizes[attr] >= 3) {
         const wrongVals = [];
         for (let v = 0; v < domainSizes[attr]; v++) {
           if (v !== crimeVal && v !== trueVal) wrongVals.push(v);
         }
         if (wrongVals.length > 0) {
           const pair = shuffle([trueVal, pick(wrongVals, rng)], rng);
-          const clue = { type: "PERSON_IN_PAIR", attr, p: s, v1: pair[0], v2: pair[1], targetSuspects: [s], core: true };
-          if (evaluateClueTruth(clue, truthState)) return clue;
-        }
-      }
-
-      // 3. Direkte Positiv-Bestätigung eines anderen Werts (PERSON_EQ != crimeVal)
-      if (roll < 0.66) {
-        return { type: "PERSON_EQ", attr, p: s, val: trueVal, targetSuspects: [s], core: true };
-      }
-
-      // 4. Cross-Regel (Niemand mit X hat gleichzeitig crimeVal)
-      if (roll < 0.80) {
-        const otherAttrs = ATTR_KEYS.filter((a) => a !== attr);
-        const otherAttr = pick(otherAttrs, rng);
-        const candidate = {
-          type: "CROSS_EQ_IMPLIES_NEQ",
-          attrA: otherAttr,
-          valA: suspects[s][otherAttr],
-          attrB: attr,
-          valB: crimeVal,
-          targetSuspects: [s],
-          core: true,
-        };
-        if (evaluateClueTruth(candidate, truthState)) {
-          return candidate;
-        }
-      }
-
-      // 5. Sauberer Ausschluss (PERSON_NEQ)
-      return { type: "PERSON_NEQ", attr, p: s, val: crimeVal, targetSuspects: [s], core: true };
-    }
-
-    const r1Fails = shuffledInnocents.filter((s) => suspects[s].tier === "r1_fail");
-    const r2Fails = shuffledInnocents.filter((s) => suspects[s].tier === "r2_fail");
-    const r3Fails = shuffledInnocents.filter((s) => suspects[s].tier === "r3_fail");
-
-    // Helper: verhindert doppelte Eliminierung bei GROUP_NEQ
-    function buildWaveClues(targetList, destArr) {
-      const covered = new Set();
-      for (const s of targetList) {
-        if (covered.has(s)) continue;
-        const attr = suspects[s].elimAttr;
-        const partners = targetList.filter(
-          (o) => o !== s && !covered.has(o) && suspects[o][attr] !== crime[attr]
-        );
-        const clue = createEliminationClueFor(s, attr, partners);
-        pushClue(destArr, clue);
-        if (clue.targetSuspects) {
-          clue.targetSuspects.forEach((id) => covered.add(id));
-        } else {
-          covered.add(s);
-        }
-      }
-    }
-
-    buildWaveClues(r1Fails, r1CoreClues);
-    buildWaveClues(r2Fails, r2CoreClues);
-    buildWaveClues(r3Fails, r3CoreClues);
-
-    // Zusätzliche stimmige Querverbindungs- & Verdachtsmoment-Hinweise (100 % wahr, keine frühen Eliminationen!)
-    const flavorClues = { 1: [], 2: [], 3: [] };
-
-    // Zeugen-Paare für Runde 1 (wer war zusammen am selben Ort / im selben Zeitfenster?)
-    for (let i = 0; i < suspectCount; i++) {
-      for (let j = i + 1; j < suspectCount; j++) {
-        if (suspects[i].ort === suspects[j].ort && rng() < 0.35) {
-          flavorClues[1].push({ type: "SAME_ATTR", attr: "ort", p1: i, p2: j, core: false });
-        } else if (suspects[i].ort !== suspects[j].ort && rng() < 0.20) {
-          flavorClues[1].push({ type: "DIFF_ATTR", attr: "ort", p1: i, p2: j, core: false });
-        }
-        if (suspects[i].geg === suspects[j].geg && rng() < 0.22) {
-          flavorClues[2].push({ type: "SAME_ATTR", attr: "geg", p1: i, p2: j, core: false });
-        }
-        if (suspects[i].motiv === suspects[j].motiv && rng() < 0.22) {
-          flavorClues[3].push({ type: "SAME_ATTR", attr: "motiv", p1: i, p2: j, core: false });
-        }
-      }
-    }
-
-    // Bestätigungen der red-herring-Merkmale (erzeugt Spannung, ohne Täter vorzeitig zu verraten!)
-    for (const s of r3Fails) {
-      flavorClues[1].push({ type: "PERSON_EQ", attr: "ort", p: s, val: crime.ort, core: false });
-      flavorClues[2].push({ type: "PERSON_EQ", attr: "geg", p: s, val: crime.geg, core: false });
-    }
-    for (const s of r2Fails) {
-      if (suspects[s].motiv === crime.motiv) {
-        flavorClues[3].push({ type: "PERSON_EQ", attr: "motiv", p: s, val: crime.motiv, core: false });
-      }
-    }
-    // Auch für den Täter darf es 1–2 wahre (nicht allein überführende!) Indizien geben:
-    // z. B. AT_LEAST_ONE_EQ mit einem anderen Red Herring — niemals alle 4 allein!
-    if (r3Fails.length > 0) {
-      const pair = shuffle([culpritSuspectIdx, r3Fails[0]], rng);
-      flavorClues[2].push({ type: "AT_LEAST_ONE_EQ", attr: "geg", ps: pair, val: crime.geg, core: false });
-      flavorClues[3].push({ type: "AT_LEAST_ONE_EQ", attr: "motiv", ps: shuffle([culpritSuspectIdx, r3Fails[0]], rng), val: crime.motiv, core: false });
-    }
-    if (r2Fails.length > 0) {
-      const pairOrt = shuffle([culpritSuspectIdx, r2Fails[0]], rng);
-      flavorClues[1].push({ type: "AT_LEAST_ONE_EQ", attr: "ort", ps: pairOrt, val: crime.ort, core: false });
-    }
-
-    // Weiche thematische Mischung ("wie 1, aber nicht ganz so streng"):
-    // ein kleiner Teil der Nicht-Eliminierungs-Flavor-Hinweise darf in benachbarte Runden wandern
-    const roundClues = {
-      1: r1CoreClues.slice(),
-      2: r2CoreClues.slice(),
-      3: r3CoreClues.slice(),
-    };
-
-    // Prüfen, ob ein Flavor-Hinweis eine Welle verfrüht löst
-    function canAddSafely(roundNum, clue) {
-      if (!evaluateClueTruth(clue, truthState)) return false;
-      const testR1 = roundNum === 1 ? roundClues[1].concat([clue]) : roundClues[1];
-      const testR2 = roundNum <= 2 ? testR1.concat(roundNum === 2 ? roundClues[2].concat([clue]) : roundClues[2]) : null;
-      if (roundNum === 1) {
-        const res1 = solvePossibleCulprits(suspectCount, domainSizes, crime, testR1, ["ort", "zeit"]);
-        if (res1.contradiction || res1.possibleCulprits.length < Math.max(3, Math.ceil(suspectCount * 0.5))) {
-          return false;
-        }
-      }
-      if (roundNum <= 2 && testR2) {
-        const res2 = solvePossibleCulprits(suspectCount, domainSizes, crime, testR2, ["ort", "zeit", "geg"]);
-        if (res2.contradiction || res2.possibleCulprits.length < 2) {
-          return false;
-        }
-      }
-      return true;
-    }
-
-    // Sicherstellen, dass jede Runde mindestens N (bzw. alle aktiven Spieler) Hinweise hat!
-    // Fehlende Slots füllen wir mit geprüften Flavor-Hinweisen auf.
-    for (const r of [1, 2, 3]) {
-      const pool = shuffle(flavorClues[r], rng);
-      // Auch sanft mischen mit Nachbarrunde
-      const neighbor = r === 1 ? flavorClues[2] : r === 2 ? flavorClues[3] : flavorClues[1];
-      const mixedPool = pool.concat(shuffle(neighbor, rng).slice(0, 2));
-      for (const fc of mixedPool) {
-        if (roundClues[r].length >= n) break;
-        const dup = roundClues[r].some((x) => JSON.stringify(x) === JSON.stringify(fc));
-        if (!dup && canAddSafely(r, fc)) {
-          roundClues[r].push(fc);
-        }
-      }
-    }
-
-    // Falls für große Gruppen (z. B. 12 Spieler) noch Hinweise fehlen, sichere DIFF/PAIR-Zeugenaussagen erzeugen
-    for (const r of [1, 2, 3]) {
-      let guard = 0;
-      while (roundClues[r].length < n && guard < 120) {
-        guard++;
-        const attr = r === 1 ? (rng() < 0.7 ? "ort" : "zeit") : r === 2 ? (rng() < 0.7 ? "geg" : "ort") : (rng() < 0.7 ? "motiv" : "geg");
-        const p = Math.floor(rng() * suspectCount);
-        const trueVal = suspects[p][attr];
-        let fc;
-        if (rng() < 0.5 && domainSizes[attr] >= 3) {
-          const otherVal = randomOther(domainSizes[attr], trueVal, rng);
-          const pair = shuffle([trueVal, otherVal], rng);
-          fc = { type: "PERSON_IN_PAIR", attr, p, v1: pair[0], v2: pair[1], core: false };
-        } else {
-          const p2 = randomOther(suspectCount, p, rng);
-          if (suspects[p][attr] === suspects[p2][attr]) {
-            fc = { type: "SAME_ATTR", attr, p1: p, p2, core: false };
-          } else {
-            fc = { type: "DIFF_ATTR", attr, p1: p, p2, core: false };
+          if (addClue(2, { type: "PERSON_IN_PAIR", attr, p: s, v1: pair[0], v2: pair[1], core: true })) {
+            placed = true;
+            r2Covered.add(s);
           }
         }
-        const key = JSON.stringify(fc);
-        const exists = [1, 2, 3].some((rn) => roundClues[rn].some((x) => JSON.stringify(x) === key));
-        if (!exists && canAddSafely(r, fc)) {
-          roundClues[r].push(fc);
+      }
+
+      // D) Positiv-Bestätigung des abweichenden Werts
+      if (!placed && roll < 0.88) {
+        if (addClue(2, { type: "PERSON_EQ", attr, p: s, val: trueVal, core: true })) {
+          placed = true;
+          r2Covered.add(s);
+        }
+      }
+
+      // E) Sauberer Ausschluss
+      if (!placed) {
+        if (addClue(2, { type: "PERSON_NEQ", attr, p: s, val: crimeVal, core: true })) {
+          r2Covered.add(s);
         }
       }
     }
 
-    // IDs und fertige deutsche Texte für alle Hinweise generieren
+    // Sicherheitsnetz: sicherstellen, dass alle r2Fails nach R1+R2 ausgeschlossen sind
+    let checkR2 = solvePossibleCulprits(suspectCount, domainSizes, crime, roundClues[1].concat(roundClues[2]), CRIME_ATTR_KEYS);
+    for (const s of r2Fails) {
+      if (checkR2.possibleCulprits.includes(s)) {
+        const attr = suspects[s].elimAttr;
+        addClue(2, { type: "PERSON_NEQ", attr, p: s, val: crime[attr], core: true });
+      }
+    }
+
+    // Schritt 2: Welle R3 (r3Fails) bauen — erst in Runde 3 eliminieren!
+    const r3Covered = new Set();
+    for (const s of r3Fails) {
+      if (r3Covered.has(s)) continue;
+      const attr = suspects[s].elimAttr; // "spur" oder "motiv"
+      const trueVal = suspects[s][attr];
+      const crimeVal = crime[attr];
+      const roll = rng();
+      let placed = false;
+
+      // A) 2-Schritt-Cross-Round-Kette (R1 Aufenthalt/Alibi -> R3 CROSS_EQ_IMPLIES_NEQ)
+      if (roll < 0.35) {
+        const anchorAttr = rng() < 0.65 ? "aufenthalt" : "alibi";
+        const anchorVal = suspects[s][anchorAttr];
+        const step2 = {
+          type: "CROSS_EQ_IMPLIES_NEQ",
+          attrA: anchorAttr,
+          valA: anchorVal,
+          attrB: attr,
+          valB: crimeVal,
+          core: true,
+        };
+        const step1 = {
+          type: "PERSON_EQ",
+          attr: anchorAttr,
+          p: s,
+          val: anchorVal,
+          core: true,
+        };
+        if (evaluateClueTruth(step2, truthState) && evaluateClueTruth(step1, truthState)) {
+          const step1Already = seenKeys.has(clueKey(step1));
+          const step1Ok = step1Already || canAddSafely(1, step1);
+          if (step1Ok) {
+            if (!step1Already) addClue(1, step1);
+            if (addClue(3, step2)) {
+              placed = true;
+              r3Covered.add(s);
+            }
+          }
+        }
+      }
+
+      // B) Gruppen-Ausschluss unter r3Fails
+      if (!placed && roll < 0.58) {
+        const partners = r3Fails.filter(
+          (o) => o !== s && !r3Covered.has(o) && suspects[o][attr] !== crimeVal
+        );
+        if (partners.length > 0) {
+          const partner = pick(partners, rng);
+          if (addClue(3, { type: "GROUP_NEQ", attr, ps: [s, partner], val: crimeVal, core: true })) {
+            placed = true;
+            r3Covered.add(s);
+            r3Covered.add(partner);
+          }
+        }
+      }
+
+      // C) Entweder-Oder ohne Tat-Wert
+      if (!placed && roll < 0.78 && domainSizes[attr] >= 3) {
+        const wrongVals = [];
+        for (let v = 0; v < domainSizes[attr]; v++) {
+          if (v !== crimeVal && v !== trueVal) wrongVals.push(v);
+        }
+        if (wrongVals.length > 0) {
+          const pair = shuffle([trueVal, pick(wrongVals, rng)], rng);
+          if (addClue(3, { type: "PERSON_IN_PAIR", attr, p: s, v1: pair[0], v2: pair[1], core: true })) {
+            placed = true;
+            r3Covered.add(s);
+          }
+        }
+      }
+
+      // D) Positiv-Bestätigung oder direkter Ausschluss
+      if (!placed && roll < 0.90) {
+        if (addClue(3, { type: "PERSON_EQ", attr, p: s, val: trueVal, core: true })) {
+          placed = true;
+          r3Covered.add(s);
+        }
+      }
+      if (!placed) {
+        if (addClue(3, { type: "PERSON_NEQ", attr, p: s, val: crimeVal, core: true })) {
+          r3Covered.add(s);
+        }
+      }
+    }
+
+    // Sicherheitsnetz: exakt culpritSuspectIdx bleibt nach Runde 3 übrig!
+    let checkR3 = solvePossibleCulprits(
+      suspectCount,
+      domainSizes,
+      crime,
+      roundClues[1].concat(roundClues[2], roundClues[3]),
+      CRIME_ATTR_KEYS
+    );
+    for (const s of checkR3.possibleCulprits) {
+      if (s !== culpritSuspectIdx) {
+        const attr = suspects[s].elimAttr || CRIME_ATTR_KEYS.find((a) => suspects[s][a] !== crime[a]);
+        if (attr) addClue(3, { type: "PERSON_NEQ", attr, p: s, val: crime[attr], core: true });
+      }
+    }
+
+    // Schritt 3: Reichhaltiges Futter auffüllen — MINDESTENS 2 * N Hinweise pro Runde!
+    const targetPerRound = 2 * n;
+
+    // Vorrangig natürliche, thematisch stimmige Flavor-Hinweise je Runde
+    const roundThemeAttrs = {
+      1: ["aufenthalt", "alibi", "zeitluecke", "aufenthalt", "alibi"],
+      2: ["zugang", "gegenstand", "zeitluecke", "aufenthalt", "zugang"],
+      3: ["spur", "motiv", "alibi", "gegenstand", "spur", "motiv"],
+    };
+
+    // Runde 1: zunächst sichere Aufenthalts- & Alibi-Bestätigungen sowie Paar-Aussagen
+    const r1Candidates = [];
+    for (let p = 0; p < suspectCount; p++) {
+      r1Candidates.push({ type: "PERSON_EQ", attr: "aufenthalt", p, val: suspects[p].aufenthalt, core: false });
+      r1Candidates.push({ type: "PERSON_EQ", attr: "alibi", p, val: suspects[p].alibi, core: false });
+    }
+    for (const fc of shuffle(r1Candidates, rng)) {
+      if (roundClues[1].length >= targetPerRound) break;
+      addClue(1, fc);
+    }
+
+    // Generischer sicherer Auffüller für alle 3 Runden
+    for (const r of [1, 2, 3]) {
+      const attrs = roundThemeAttrs[r];
+      let guard = 0;
+      while (roundClues[r].length < targetPerRound && guard < 600) {
+        guard++;
+        const attr = pick(attrs, rng);
+        const p = Math.floor(rng() * suspectCount);
+        const trueVal = suspects[p][attr];
+        const size = domainSizes[attr];
+        const modeRoll = rng();
+        let fc = null;
+
+        if (modeRoll < 0.30 && size >= 3) {
+          // Für R1 immer inklusive crime[attr] bei CRIME_ATTR_KEYS, damit niemand ausscheidet!
+          const otherVal = (r === 1 && CRIME_ATTR_KEYS.includes(attr) && trueVal !== crime[attr])
+            ? crime[attr]
+            : randomOther(size, trueVal, rng);
+          const pair = shuffle([trueVal, otherVal], rng);
+          fc = { type: "PERSON_IN_PAIR", attr, p, v1: pair[0], v2: pair[1], core: false };
+        } else if (modeRoll < 0.58) {
+          const p2 = randomOther(suspectCount, p, rng);
+          fc = suspects[p][attr] === suspects[p2][attr]
+            ? { type: "SAME_ATTR", attr, p1: p, p2, core: false }
+            : { type: "DIFF_ATTR", attr, p1: p, p2, core: false };
+        } else if (modeRoll < 0.78) {
+          // AT_LEAST_ONE_EQ über zwei Personen, von denen mind. eine trueVal hat
+          const p2 = randomOther(suspectCount, p, rng);
+          fc = { type: "AT_LEAST_ONE_EQ", attr, ps: shuffle([p, p2], rng), val: trueVal, core: false };
+        } else if (modeRoll < 0.92) {
+          // Sichere PERSON_NEQ auf Nicht-Tat-Wert (oder beliebig für aufenthalt/alibi)
+          const candVal = randomOther(size, trueVal, rng);
+          if (!CRIME_ATTR_KEYS.includes(attr) || candVal !== crime[attr] || (r === 3 && suspects[p].tier === "r2_fail")) {
+            fc = { type: "PERSON_NEQ", attr, p, val: candVal, core: false };
+          }
+        } else {
+          // Bestätigung auf aufenthalt/alibi oder bei schon gefallener Eigenschaft
+          if (attr === "aufenthalt" || attr === "alibi") {
+            fc = { type: "PERSON_EQ", attr, p, val: trueVal, core: false };
+          }
+        }
+
+        if (fc) addClue(r, fc);
+      }
+    }
+
+    // IDs und deutsche Texte generieren
     let nextClueId = 1;
     const allCluesFlat = [];
     for (const r of [1, 2, 3]) {
@@ -677,29 +1212,74 @@
       });
     }
 
-    // Fairness-Verteilung auf alle N Spieler (inkl. Spieler-Opfer als Geist-Zeuge in Runden 1–3!)
+    // Faire Verteilung auf alle N Spieler — garantiert >= 2 Hinweise pro Spieler & Runde!
     const playerClues = Array.from({ length: n }, () => ({ 1: [], 2: [], 3: [] }));
     for (const r of [1, 2, 3]) {
-      const shuffledList = roundClues[r].slice();
-      // Bei Spieler-Opfer: 1 Kernbeweis zuerst an den Geist-Zeugen geben!
-      if (isPlayerVictim && shuffledList.length > 0) {
-        const coreIdx = shuffledList.findIndex((c) => c.core);
+      const pool = roundClues[r].slice();
+      if (isPlayerVictim && pool.length > 0) {
+        // Geist-Zeuge bekommt zuerst 1 Kernbeweis
+        const coreIdx = pool.findIndex((c) => c.core);
         const takeIdx = coreIdx >= 0 ? coreIdx : 0;
-        const [ghostClue] = shuffledList.splice(takeIdx, 1);
+        const [ghostClue] = pool.splice(takeIdx, 1);
         playerClues[victimPlayerIdx][r].push(ghostClue);
+
+        // Erst alle anderen N-1 Spieler auf 1 Hinweis bringen
+        const others = shuffle(Array.from({ length: n }, (_, i) => i).filter((i) => i !== victimPlayerIdx), rng);
+        for (const pIdx of others) {
+          if (pool.length === 0) break;
+          playerClues[pIdx][r].push(pool.shift());
+        }
       }
-      // Restliche Hinweise reihum fair verteilen (Spieler-Opfer hat seinen Geist-Hinweis bereits erhalten)
-      const recipients = isPlayerVictim
-        ? Array.from({ length: n }, (_, i) => i).filter((i) => i !== victimPlayerIdx)
-        : Array.from({ length: n }, (_, i) => i);
-      const order = shuffle(recipients, rng);
+      // Rest reihum über alle N Spieler (inkl. Geist-Zeuge) verteilen
+      const order = shuffle(Array.from({ length: n }, (_, i) => i), rng);
       let cursor = 0;
-      for (const clue of shuffledList) {
-        const assignedTo = order[cursor % order.length];
+      while (pool.length > 0) {
+        const target = order[cursor % n];
+        // Wähle bevorzugt Spieler mit den wenigsten Hinweisen in dieser Runde
+        let minIdx = target;
+        let minCount = playerClues[target][r].length;
+        for (const cand of order) {
+          if (playerClues[cand][r].length < minCount) {
+            minCount = playerClues[cand][r].length;
+            minIdx = cand;
+          }
+        }
+        playerClues[minIdx][r].push(pool.shift());
         cursor++;
-        playerClues[assignedTo][r].push(clue);
       }
     }
+
+    const crimeFacts = {
+      tatort: scenario.orte[tatortIdx],
+      zeitluecke: scenario.zeitfenster[crime.zeitluecke],
+      zugang: scenario.zugaenge[crime.zugang],
+      gegenstand: scenario.gegenstaende[crime.gegenstand],
+      spur: scenario.spuren[crime.spur],
+      motiv: scenario.motive[crime.motiv],
+    };
+
+    // Beziehungsnetzwerk (3 Intensitätsstufen) + Opfer-Beziehungen
+    const { relationshipsByPlayer, victimRelationsByPlayer } = buildRelationshipWeb(
+      n,
+      chosenChars,
+      victimPlayerIdx,
+      victimMode,
+      culpritPlayerIdx,
+      scenario,
+      profile,
+      rng
+    );
+
+    const culpritBriefing = buildCulpritBriefing(scenario, crimeFacts, profile, rng);
+    const victimDisplay = isPlayerVictim
+      ? {
+          name: chosenChars[victimPlayerIdx].name,
+          role: chosenChars[victimPlayerIdx].role,
+          bio: `Schockierende Wendung: Euer Mitspieler ${chosenChars[victimPlayerIdx].name} ist das Opfer! Er/sie spielt ab sofort als „${profile.ghostTitle}“ weiter und gibt euch entscheidende Hinweise.`,
+          isPlayer: true,
+        }
+      : { ...scenario.npcVictim, isPlayer: false };
+    const forensicBriefings = buildForensicBriefings(scenario, crimeFacts, profile, victimDisplay);
 
     // Rollen-Pakete aufbauen
     const players = Array.from({ length: n }, (_, pIdx) => {
@@ -707,21 +1287,28 @@
       const isCulprit = pIdx === culpritPlayerIdx;
       const sIdx = isVictim ? -1 : suspectPlayerIndices.indexOf(pIdx);
       const char = chosenChars[pIdx];
-      const otherPlayers = [];
-      for (let q = 0; q < n; q++) if (q !== pIdx) otherPlayers.push(chosenChars[q].name);
-      const tasks = {
-        onboarding: buildSocialTask("onboarding", char.name, pick(otherPlayers, rng), profile, rng),
-        vor_der_tat: buildSocialTask("vor_der_tat", char.name, pick(otherPlayers, rng), profile, rng),
-        tat: isVictim
-          ? profile.ghostIntro
-          : isCulprit
-          ? `Bleib ganz ruhig! Du bist ${profile.culpritLabel}. Lies alle App-Beweise wahrheitsgemäß vor — aber mündlich darfst du geschickt bluffen!`
-          : `Schau dir die neuen Tatort-Infos an und überlege, wer von euch im genannten Bereich oder Zeitfenster war.`,
-        runde_1: buildSocialTask("runde_1", char.name, pick(otherPlayers, rng), profile, rng),
-        runde_2: buildSocialTask("runde_2", char.name, pick(otherPlayers, rng), profile, rng),
-        runde_3: buildSocialTask("runde_3", char.name, pick(otherPlayers, rng), profile, rng),
-        finale: buildSocialTask("finale", char.name, pick(otherPlayers, rng), profile, rng),
-      };
+      const otherNames = [];
+      for (let q = 0; q < n; q++) if (q !== pIdx) otherNames.push(chosenChars[q].name);
+
+      const rels = relationshipsByPlayer[pIdx];
+      const vRel = victimRelationsByPlayer[pIdx];
+      const phasePlan = buildPhasePlans(
+        pIdx,
+        char,
+        isVictim,
+        isCulprit,
+        rels,
+        vRel,
+        crimeFacts,
+        profile,
+        otherNames,
+        rng
+      );
+
+      const tasks = {};
+      for (const ph of PHASES) {
+        tasks[ph.id] = phasePlan[ph.id].goals[0] || "";
+      }
 
       return {
         playerIdx: pIdx,
@@ -729,25 +1316,39 @@
         name: char.name,
         role: char.role,
         vibe: char.vibe,
+        backstory: char.backstory || char.vibe,
+        speakingTip: char.speakingTip || "Spiele deine Rolle lebendig und notiere alle Aussagen genau.",
         isVictim,
         isCulprit,
-        secret: isCulprit
-          ? `DU BIST ${profile.culpritLabel.toUpperCase()}! Dein wahres Motiv: „${scenario.motive[crime.motiv]}“. Du darfst mündlich bluffen, aber KEINE App-Hinweise fälschen!`
-          : chosenSecrets[pIdx],
+        secret: chosenSecrets[pIdx],
+        culpritBriefing: isCulprit ? culpritBriefing : null,
+        innocentBriefing: isCulprit
+          ? null
+          : {
+              headline: profile.innocentBadge,
+              text: "Du hast die Tat NICHT begangen! Einige deiner persönlichen Fakten mögen zufällig verdächtig wirken — das sind bewusste falsche Fährten. Hilf mit, die echte Täter*in zu entlarven!",
+            },
+        victimRelation: vRel,
+        relationships: rels,
         ownFacts: isVictim
           ? null
           : {
-              ort: scenario.orte[suspects[sIdx].ort],
-              zeit: scenario.zeitfenster[suspects[sIdx].zeit],
-              geg: scenario.gegenstaende[suspects[sIdx].geg],
+              aufenthalt: scenario.orte[suspects[sIdx].aufenthalt],
+              zeitluecke: scenario.zeitfenster[suspects[sIdx].zeitluecke],
+              zugang: scenario.zugaenge[suspects[sIdx].zugang],
+              gegenstand: scenario.gegenstaende[suspects[sIdx].gegenstand],
+              spur: scenario.spuren[suspects[sIdx].spur],
               motiv: scenario.motive[suspects[sIdx].motiv],
+              alibi: scenario.alibis[suspects[sIdx].alibi],
             },
         clues: playerClues[pIdx],
+        phasePlan,
         tasks,
       };
     });
 
     const game = {
+      version: 2,
       seed,
       profileId: profile.id,
       profile,
@@ -761,73 +1362,66 @@
       suspectPlayerIndices,
       suspectNames,
       domainSizes,
+      tatortIdx,
       crime,
-      crimeFacts: {
-        ort: scenario.orte[crime.ort],
-        zeit: scenario.zeitfenster[crime.zeit],
-        geg: scenario.gegenstaende[crime.geg],
-        motiv: scenario.motive[crime.motiv],
-      },
+      crimeFacts,
       truthState,
       roundClues,
       allClues: allCluesFlat,
       players,
-      victimDisplay: isPlayerVictim
-        ? {
-            name: chosenChars[victimPlayerIdx].name,
-            role: chosenChars[victimPlayerIdx].role,
-            bio: `Schockierende Wendung: Euer Mitspieler ${chosenChars[victimPlayerIdx].name} ist das Opfer! Er/sie spielt ab sofort als „${profile.ghostTitle}“ weiter und gibt euch entscheidende Hinweise.`,
-            isPlayer: true,
-          }
-        : { ...scenario.npcVictim, isPlayer: false },
+      victimDisplay,
+      forensicBriefings,
     };
 
-    const verification = verifyCaseIntegrity(game);
-    game.verification = verification;
+    game.verification = verifyCaseIntegrity(game);
     return game;
   }
 
-  function verifyCaseIntegrity(game) {
+  function verifyCaseIntegrity(game, opts = {}) {
     const errors = [];
     const { suspectCount, domainSizes, crime, truthState, roundClues, allClues, culpritSuspectIdx } = game;
+    const minClues = opts.minCluesPerPlayerPerRound !== undefined ? opts.minCluesPerPlayerPerRound : 2;
 
-    // 1. Jeder einzelne Hinweis muss im wahren Zustand 100 % wahr sein
+    // 1. 100 % Wahrheit aller Hinweise
     for (const c of allClues) {
       if (!evaluateClueTruth(c, truthState)) {
         errors.push(`Hinweis ${c.id} (${c.type}) widerspricht der wahren Lösung.`);
       }
     }
 
-    // 2. Kein einzelner Hinweis allein darf den Täter komplett isolieren (Anti-Spoiler)
+    // 2. Kein einzelner Hinweis verrät den Täter allein (Anti-Spoiler)
     for (const c of allClues) {
-      const single = solvePossibleCulprits(suspectCount, domainSizes, crime, [c], ATTR_KEYS);
+      if (c.type === "EXTERNAL_TEXT") continue;
+      const single = solvePossibleCulprits(suspectCount, domainSizes, crime, [c], CRIME_ATTR_KEYS);
       if (single.possibleCulprits.length <= 1) {
         errors.push(`Einzelner Hinweis ${c.id} verrät den Täter alleine (Anti-Spoiler-Verletzung).`);
       }
     }
 
     // 3. Wellen-Spannung & exakte Eindeutigkeit
-    const res1 = solvePossibleCulprits(suspectCount, domainSizes, crime, roundClues[1], ["ort", "zeit"]);
+    const res1 = solvePossibleCulprits(suspectCount, domainSizes, crime, roundClues[1], CRIME_ATTR_KEYS);
     const res2 = solvePossibleCulprits(
       suspectCount,
       domainSizes,
       crime,
       roundClues[1].concat(roundClues[2]),
-      ["ort", "zeit", "geg"]
+      CRIME_ATTR_KEYS
     );
-    const res3 = solvePossibleCulprits(suspectCount, domainSizes, crime, allClues, ATTR_KEYS);
+    const res3 = solvePossibleCulprits(suspectCount, domainSizes, crime, allClues, CRIME_ATTR_KEYS);
 
-    const minR1 = Math.max(2, Math.floor(suspectCount * 0.45));
     if (res1.contradiction || !res1.possibleCulprits.includes(culpritSuspectIdx)) {
       errors.push("Widerspruch oder Täter in Runde 1 fälschlich ausgeschlossen.");
-    } else if (res1.possibleCulprits.length < minR1) {
-      errors.push(`Zu früh zu wenig Verdächtige nach Runde 1 (${res1.possibleCulprits.length} < ${minR1}).`);
+    } else if (!opts.allowR1Elimination && res1.possibleCulprits.length !== suspectCount) {
+      errors.push(`In Runde 1 darf noch niemand ausscheiden (${res1.possibleCulprits.length} von ${suspectCount} übrig).`);
     }
 
+    const minR2 = suspectCount >= 4 ? Math.max(3, Math.ceil(suspectCount * 0.4)) : 2;
     if (res2.contradiction || !res2.possibleCulprits.includes(culpritSuspectIdx)) {
       errors.push("Widerspruch oder Täter in Runde 2 fälschlich ausgeschlossen.");
-    } else if (res2.possibleCulprits.length < 2) {
-      errors.push("Fall ist schon nach Runde 2 eindeutig gelöst (zu früh).");
+    } else if (!opts.allowR1Elimination && res2.possibleCulprits.length < minR2) {
+      errors.push(`Zu wenig Verdächtige nach Runde 2 (${res2.possibleCulprits.length} < ${minR2}).`);
+    } else if (!opts.allowR1Elimination && res2.possibleCulprits.length >= suspectCount) {
+      errors.push("In Runde 2 ist noch niemand ausgeschieden.");
     }
 
     if (res3.contradiction) {
@@ -838,11 +1432,25 @@
       );
     }
 
-    // 4. Jeder Spieler hat in jeder Runde mindestens 1 Hinweis
+    // 4. Kein Klonen bei Unschuldigen (max. 2 von 5 CRIME_ATTR_KEYS)
+    if (!opts.skipDiversityCheck && truthState && truthState.suspects) {
+      for (let s = 0; s < suspectCount; s++) {
+        if (s === culpritSuspectIdx) continue;
+        let matches = 0;
+        for (const attr of CRIME_ATTR_KEYS) {
+          if (truthState.suspects[s][attr] === crime[attr]) matches++;
+        }
+        if (matches > 2) {
+          errors.push(`Unschuldiger Verdächtiger #${s} matcht zu viele Tat-Kriterien (${matches}/5).`);
+        }
+      }
+    }
+
+    // 5. Jeder Spieler hat >= minClues Hinweise pro Runde
     for (const p of game.players) {
       for (const r of [1, 2, 3]) {
-        if (!p.clues[r] || p.clues[r].length < 1) {
-          errors.push(`Spieler ${p.name} hat in Runde ${r} keinen Hinweis.`);
+        if (!p.clues[r] || p.clues[r].length < minClues) {
+          errors.push(`Spieler ${p.name} hat in Runde ${r} nur ${(p.clues[r] || []).length} statt >= ${minClues} Hinweis(e).`);
         }
       }
     }
@@ -881,7 +1489,7 @@
     return lastGame;
   }
 
-  // Baut ein 100 % spoilerfreies Paket für genau einen Mitspieler!
+  // Baut ein 100 % spoilerfreies Rohpaket für genau einen Mitspieler
   function buildPlayerPacket(game, playerIdx, storyOverlay = null) {
     const p = game.players[playerIdx];
     const castPublic = game.players.map((pl) => ({
@@ -892,8 +1500,18 @@
     }));
 
     const charStory = storyOverlay?.characters?.[playerIdx] || null;
+    const mapClues = (list) => (list || []).map((c) => ({
+      id: c.id,
+      round: c.round,
+      attr: c.attr || c.attrA || "aufenthalt",
+      attrLabel: game.profile.attrLabels?.[c.attr || c.attrA] || c.attr || "Indiz",
+      text: storyOverlay?.clues?.[c.id] || c.text,
+      logicOriginal: c.text,
+      core: !!c.core,
+    }));
 
     return {
+      version: game.version || 2,
       seed: game.seed,
       profileId: game.profileId,
       profile: {
@@ -903,10 +1521,29 @@
         crimeVerb: game.profile.crimeVerb,
         crimeNoun: game.profile.crimeNoun,
         culpritLabel: game.profile.culpritLabel,
-        itemLabel: game.profile.itemLabel,
-        motiveLabel: game.profile.motiveLabel,
+        culpritBadge: game.profile.culpritBadge || "DU BIST DER/DIE TÄTER*IN",
+        innocentBadge: game.profile.innocentBadge || "DU BIST UNSCHULDIG",
         locationLabel: game.profile.locationLabel,
         timeLabel: game.profile.timeLabel,
+        itemLabel: game.profile.itemLabel,
+        motiveLabel: game.profile.motiveLabel,
+        attrLabels: game.profile.attrLabels || {
+          aufenthalt: "Aufenthalt vor der Tat",
+          zeitluecke: "Zeitlücke",
+          zugang: "Zugang",
+          gegenstand: "Gegenstand",
+          spur: "Spur",
+          motiv: "Motiv",
+          alibi: "Alibi-Status",
+        },
+        crimeLabels: game.profile.crimeLabels || {
+          tatort: "Tatort",
+          zeitluecke: "Tat-Zeitlücke",
+          zugang: "Genutzter Zugang",
+          gegenstand: "Tatmittel / Indiz",
+          spur: "Forensische Spur",
+          motiv: "Tatmotiv",
+        },
         ghostTitle: game.profile.ghostTitle,
         truthRule: game.profile.truthRule,
       },
@@ -915,15 +1552,19 @@
         title: storyOverlay?.title || game.scenario.title,
         subtitle: storyOverlay?.subtitle || game.scenario.subtitle,
         settingSummary: storyOverlay?.settingSummary || game.scenario.settingSummary,
+        preCrimeEvent: game.scenario.preCrimeEvent || "",
         crimeIntro: storyOverlay?.crimeIntro || game.scenario.crimeIntro,
+        crimeSceneDetail: game.scenario.crimeSceneDetail || "",
         orte: game.scenario.orte,
         zeitfenster: game.scenario.zeitfenster,
+        zugaenge: game.scenario.zugaenge || [],
         gegenstaende: game.scenario.gegenstaende,
+        spuren: game.scenario.spuren || [],
         motive: game.scenario.motive,
+        alibis: game.scenario.alibis || [],
       },
       victimMode: game.victimMode,
       playerCount: game.playerCount,
-      // Hinweis: bei player-victim darf vor "Die Tat" niemand wissen, wer Opfer ist — wird UI-seitig ab Phase "tat" gezeigt!
       victimInfoPublic: {
         name: game.victimDisplay.name,
         role: game.victimDisplay.role,
@@ -931,45 +1572,30 @@
         isPlayer: game.victimDisplay.isPlayer,
       },
       castPublic,
-      // Tatort-Fakten (gestaffelt per Phase in UI angezeigt)
       crimeFacts: game.crimeFacts,
-      // Nur die eigene geheime Rolle!
+      forensicBriefings: game.forensicBriefings || {},
       myRole: {
         playerIdx: p.playerIdx,
         name: p.name,
         role: p.role,
         vibe: p.vibe,
+        backstory: p.backstory || p.vibe,
+        speakingTip: p.speakingTip || "",
         intro: charStory?.intro || null,
         isVictim: p.isVictim,
         isCulprit: p.isCulprit,
         secret: p.secret,
+        culpritBriefing: p.culpritBriefing || null,
+        innocentBriefing: p.innocentBriefing || null,
+        victimRelation: p.victimRelation || null,
+        relationships: p.relationships || [],
         ownFacts: p.ownFacts,
-        tasks: p.tasks,
+        phasePlan: p.phasePlan || {},
+        tasks: p.tasks || {},
         clues: {
-          1: p.clues[1].map((c) => ({
-            id: c.id,
-            round: c.round,
-            attr: c.attr || c.attrA,
-            text: storyOverlay?.clues?.[c.id] || c.text,
-            logicOriginal: c.text,
-            core: !!c.core,
-          })),
-          2: p.clues[2].map((c) => ({
-            id: c.id,
-            round: c.round,
-            attr: c.attr || c.attrA,
-            text: storyOverlay?.clues?.[c.id] || c.text,
-            logicOriginal: c.text,
-            core: !!c.core,
-          })),
-          3: p.clues[3].map((c) => ({
-            id: c.id,
-            round: c.round,
-            attr: c.attr || c.attrA,
-            text: storyOverlay?.clues?.[c.id] || c.text,
-            logicOriginal: c.text,
-            core: !!c.core,
-          })),
+          1: mapClues(p.clues[1]),
+          2: mapClues(p.clues[2]),
+          3: mapClues(p.clues[3]),
         },
       },
       usedAiStory: !!storyOverlay,
@@ -984,15 +1610,105 @@
     };
   }
 
-  // Auflösungspaket für das Finale (erst freigegeben, wenn alle abgestimmt haben!)
+  // Einheitliche Phasen-Filterung für Host-P2P-Sync UND Offline-Seed-Modus!
+  function filterPlayerPacketForPhase(game, targetPlayerIdx, phase, storyOverlay = null, revealPacket = null) {
+    const fullPacket = buildPlayerPacket(game, targetPlayerIdx, storyOverlay);
+    const phaseIdx =
+      phase === "reveal"
+        ? PHASES.length
+        : PHASES.findIndex((p) => p.id === phase); // -1 für "lobby"
+
+    const onboardingIdx = 0;
+    const tatIdx = 2;
+    const r1Idx = 3;
+    const r2Idx = 4;
+    const r3Idx = 5;
+
+    const filteredCrimeFacts = {};
+    if (phaseIdx >= tatIdx) {
+      filteredCrimeFacts.tatort = fullPacket.crimeFacts.tatort;
+    }
+    if (phaseIdx >= r2Idx) {
+      filteredCrimeFacts.zeitluecke = fullPacket.crimeFacts.zeitluecke;
+      filteredCrimeFacts.zugang = fullPacket.crimeFacts.zugang;
+      filteredCrimeFacts.gegenstand = fullPacket.crimeFacts.gegenstand;
+    }
+    if (phaseIdx >= r3Idx) {
+      filteredCrimeFacts.spur = fullPacket.crimeFacts.spur;
+      filteredCrimeFacts.motiv = fullPacket.crimeFacts.motiv;
+    }
+
+    const filteredForensic = {};
+    if (phaseIdx >= tatIdx && fullPacket.forensicBriefings.tat) filteredForensic.tat = fullPacket.forensicBriefings.tat;
+    if (phaseIdx >= r1Idx && fullPacket.forensicBriefings.runde_1) filteredForensic.runde_1 = fullPacket.forensicBriefings.runde_1;
+    if (phaseIdx >= r2Idx && fullPacket.forensicBriefings.runde_2) filteredForensic.runde_2 = fullPacket.forensicBriefings.runde_2;
+    if (phaseIdx >= r3Idx && fullPacket.forensicBriefings.runde_3) filteredForensic.runde_3 = fullPacket.forensicBriefings.runde_3;
+
+    const safeVictimInfo =
+      game.victimMode === "player" && phaseIdx < tatIdx
+        ? { name: "Noch geheim", role: "Einer von euch...", bio: "Wartet auf „Die Tat“!", isPlayer: true, hidden: true }
+        : fullPacket.victimInfoPublic;
+
+    const visibleClues = { 1: [], 2: [], 3: [] };
+    if (phaseIdx >= r1Idx) visibleClues[1] = fullPacket.myRole.clues[1];
+    if (phaseIdx >= r2Idx) visibleClues[2] = fullPacket.myRole.clues[2];
+    if (phaseIdx >= r3Idx) visibleClues[3] = fullPacket.myRole.clues[3];
+
+    // Ab "onboarding" (phaseIdx >= 0) weiß der Täter SOFORT eindeutig Bescheid!
+    // In der "lobby" (phaseIdx === -1) bleibt noch alles verdeckt.
+    const safeIsCulprit = phaseIdx >= onboardingIdx ? fullPacket.myRole.isCulprit : false;
+    const safeCulpritBriefing = phaseIdx >= onboardingIdx ? fullPacket.myRole.culpritBriefing : null;
+    const safeInnocentBriefing = phaseIdx >= onboardingIdx
+      ? (fullPacket.myRole.innocentBriefing || (!safeIsCulprit ? { headline: fullPacket.profile.innocentBadge, text: "Du hast die Tat NICHT begangen." } : null))
+      : null;
+
+    // Vor "tat": Spieler-Opfer darf weder durch isVictim noch durch ownFacts===null noch durch victimRelation erkennbar sein
+    const safeIsVictim = phaseIdx >= tatIdx ? fullPacket.myRole.isVictim : false;
+    const safeOwnFacts = phaseIdx >= tatIdx ? fullPacket.myRole.ownFacts : null;
+    const safeVictimRelation =
+      phaseIdx < onboardingIdx
+        ? null
+        : game.victimMode === "player" && phaseIdx < tatIdx
+        ? null
+        : fullPacket.myRole.victimRelation;
+
+    const safeRelationships = (fullPacket.myRole.relationships || []).map((rel) => ({
+      ...rel,
+      isVictimTarget: game.victimMode === "player" && phaseIdx >= tatIdx && rel.otherIdx === game.victimPlayerIdx,
+    }));
+
+    return {
+      ...fullPacket,
+      victimInfoPublic: safeVictimInfo,
+      crimeFacts: filteredCrimeFacts,
+      forensicBriefings: filteredForensic,
+      myRole: {
+        ...fullPacket.myRole,
+        isCulprit: safeIsCulprit,
+        culpritBriefing: safeCulpritBriefing,
+        innocentBriefing: safeInnocentBriefing,
+        isVictim: safeIsVictim,
+        ownFacts: safeOwnFacts,
+        victimRelation: safeVictimRelation,
+        relationships: phaseIdx >= onboardingIdx ? safeRelationships : [],
+        clues: visibleClues,
+      },
+      phase,
+      reveal: phase === "reveal" ? revealPacket : null,
+    };
+  }
+
+  // Auflösungspaket für das Finale (max. 6 Punkte: 3 Täter*in, +1 Zugang, +1 Tatmittel, +1 Motiv)
   function buildRevealPacket(game, votesByPlayer = {}) {
     const culprit = game.players[game.culpritPlayerIdx];
     const scoreboard = game.players.map((pl) => {
       const vote = votesByPlayer[pl.playerIdx] || null;
       const hitCulprit = vote && Number(vote.culpritIdx) === game.culpritPlayerIdx;
-      const hitGeg = vote && vote.geg === game.crimeFacts.geg;
+      const hitZugang = vote && vote.zugang && vote.zugang === game.crimeFacts.zugang;
+      const voteGeg = vote ? (vote.gegenstand || vote.geg) : null;
+      const hitGeg = voteGeg && voteGeg === game.crimeFacts.gegenstand;
       const hitMotiv = vote && vote.motiv === game.crimeFacts.motiv;
-      const score = (hitCulprit ? 3 : 0) + (hitGeg ? 1 : 0) + (hitMotiv ? 1 : 0);
+      const score = (hitCulprit ? 3 : 0) + (hitZugang ? 1 : 0) + (hitGeg ? 1 : 0) + (hitMotiv ? 1 : 0);
       return {
         playerIdx: pl.playerIdx,
         name: pl.name,
@@ -1000,6 +1716,7 @@
         isCulprit: pl.isCulprit,
         vote,
         hitCulprit: !!hitCulprit,
+        hitZugang: !!hitZugang,
         hitGeg: !!hitGeg,
         hitMotiv: !!hitMotiv,
         score,
@@ -1010,10 +1727,10 @@
       game.externalProofSteps && game.externalProofSteps.length > 0
         ? game.externalProofSteps
         : [
-            `Ausgangslage (${game.profile.crimeNoun}): ${game.profile.locationLabel} „${game.crimeFacts.ort}“ im Zeitfenster ${game.crimeFacts.zeit}.`,
-            `Runde 1 (Alibis & Orte): Nach den ersten Aussagen blieben noch ${game.verification.survivorsAfterR1} Verdächtige im Rennen.`,
-            `Runde 2 (${game.profile.itemLabel}: „${game.crimeFacts.geg}“): Durch die Spurenhinweise reduzierte sich der Kreis auf ${game.verification.survivorsAfterR2} Verdächtige.`,
-            `Runde 3 (${game.profile.motiveLabel}: „${game.crimeFacts.motiv}“): Die letzten Kernbeweise schließen alle Unschuldigen aus — exakt 1 Person bleibt übrig: ${culprit.name}!`,
+            `Ausgangslage (${game.profile.crimeNoun}): ${game.profile.crimeLabels?.tatort || "Tatort"} „${game.crimeFacts.tatort}“.`,
+            `Runde 1 (Bestandsaufnahme & Beziehungen): Alle ${game.verification.survivorsAfterR1} Verdächtigen blieben bewusst im Rennen — ihre Aufenthaltsorte und Alibis legten die Grundlage.`,
+            `Runde 2 (Forensik: ${game.crimeFacts.zeitluecke}, Zugang „${game.crimeFacts.zugang}“, ${game.profile.itemLabel} „${game.crimeFacts.gegenstand}“): In Kombination mit Runde 1 schrumpfte der Kreis auf ${game.verification.survivorsAfterR2} Verdächtige.`,
+            `Runde 3 (Spur „${game.crimeFacts.spur}“ & Motiv „${game.crimeFacts.motiv}“): Alle übrigen Fährten fallen weg — exakt 1 Person erfüllt alle 5 Tat-Kriterien: ${culprit.name}!`,
           ];
 
     return {
@@ -1032,10 +1749,13 @@
         role: pl.role,
         isVictim: pl.isVictim,
         isCulprit: pl.isCulprit,
-        ort: pl.ownFacts ? pl.ownFacts.ort : "—",
-        zeit: pl.ownFacts ? pl.ownFacts.zeit : "—",
-        geg: pl.ownFacts ? pl.ownFacts.geg : "—",
+        aufenthalt: pl.ownFacts ? pl.ownFacts.aufenthalt : "—",
+        zeitluecke: pl.ownFacts ? pl.ownFacts.zeitluecke : "—",
+        zugang: pl.ownFacts ? pl.ownFacts.zugang : "—",
+        gegenstand: pl.ownFacts ? pl.ownFacts.gegenstand : "—",
+        spur: pl.ownFacts ? pl.ownFacts.spur : "—",
         motiv: pl.ownFacts ? pl.ownFacts.motiv : "—",
+        alibi: pl.ownFacts ? pl.ownFacts.alibi : "—",
       })),
       scoreboard,
     };
@@ -1044,12 +1764,15 @@
   return {
     PHASES,
     ATTR_KEYS,
+    CRIME_ATTR_KEYS,
+    ATTR_TO_DOMAIN_FIELD,
     createRng,
     evaluateClueTruth,
     solvePossibleCulprits,
     generateGame,
     verifyCaseIntegrity,
     buildPlayerPacket,
+    filterPlayerPacketForPhase,
     buildRevealPacket,
   };
 });

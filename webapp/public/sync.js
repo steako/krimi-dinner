@@ -108,61 +108,20 @@
     }
 
     _buildPhasePayload(targetPlayerIdx) {
-      const fullPacket = this.engine.buildPlayerPacket(this.game, targetPlayerIdx, this.storyOverlay);
-      // Strenge Anti-Spoiler-Filterung auf Netzwerk-Ebene:
-      // Vor "tat": bei Spieler-Opfer noch nicht zeigen, wer das Opfer ist!
-      const phaseIdx =
-        this.phase === "reveal"
-          ? this.engine.PHASES.length
-          : this.engine.PHASES.findIndex((p) => p.id === this.phase);
-      const tatIdx = 2;
-      const r2Idx = 4;
-      const r3Idx = 5;
-
-      const filteredCrimeFacts = {};
-      if (phaseIdx >= tatIdx) {
-        filteredCrimeFacts.ort = fullPacket.crimeFacts.ort;
-        filteredCrimeFacts.zeit = fullPacket.crimeFacts.zeit;
-      }
-      if (phaseIdx >= r2Idx) {
-        filteredCrimeFacts.geg = fullPacket.crimeFacts.geg;
-      }
-      if (phaseIdx >= r3Idx) {
-        filteredCrimeFacts.motiv = fullPacket.crimeFacts.motiv;
-      }
-
-      const safeVictimInfo =
-        this.game.victimMode === "player" && phaseIdx < tatIdx
-          ? { name: "Noch geheim", role: "Einer von euch...", bio: "Wartet auf die nächste Phase!", isPlayer: true, hidden: true }
-          : fullPacket.victimInfoPublic;
-
-      // Nur Hinweise bis zur aktuellen Runde ausliefern
-      const visibleClues = { 1: [], 2: [], 3: [] };
-      if (phaseIdx >= 3) visibleClues[1] = fullPacket.myRole.clues[1];
-      if (phaseIdx >= 4) visibleClues[2] = fullPacket.myRole.clues[2];
-      if (phaseIdx >= 5) visibleClues[3] = fullPacket.myRole.clues[3];
-
-      // Vor "tat" wissen weder Opfer noch Täter-Twist die Opfer-Rolle im Spieler-Opfer-Modus;
-      // ownFacts werden für alle erst ab "tat" gezeigt, damit null keinen Hinweis auf das Opfer gibt.
-      const safeIsVictim = phaseIdx >= tatIdx ? fullPacket.myRole.isVictim : false;
-      const safeOwnFacts = phaseIdx >= tatIdx ? fullPacket.myRole.ownFacts : null;
-
+      const filtered = this.engine.filterPlayerPacketForPhase(
+        this.game,
+        targetPlayerIdx,
+        this.phase,
+        this.storyOverlay,
+        this.phase === "reveal" ? this.revealPacket : null
+      );
       return {
-        ...fullPacket,
-        victimInfoPublic: safeVictimInfo,
-        crimeFacts: filteredCrimeFacts,
-        myRole: {
-          ...fullPacket.myRole,
-          isVictim: safeIsVictim,
-          ownFacts: safeOwnFacts,
-          clues: visibleClues,
-        },
+        ...filtered,
         phase: this.phase,
         roster: this._getPublicRoster(),
         readyCount: this.readySet.size,
         totalPlayers: this.game.playerCount,
         votedCount: Object.keys(this.votes).length,
-        reveal: this.phase === "reveal" ? this.revealPacket : null,
       };
     }
 
@@ -224,12 +183,16 @@
         const validSuspects = this.game.players
           .filter((p) => !p.isVictim)
           .map((p) => p.playerIdx);
+        const zugList = this.game.scenario.zugaenge || [];
+        const gegList = this.game.scenario.gegenstaende || [];
+        const motList = this.game.scenario.motive || [];
         for (const b of bots) {
           if (this.votes[b.playerIdx] === undefined) {
             const culpritIdx = validSuspects[Math.floor(Math.random() * validSuspects.length)];
-            const geg = this.game.scenario.gegenstaende[Math.floor(Math.random() * this.game.scenario.gegenstaende.length)];
-            const motiv = this.game.scenario.motive[Math.floor(Math.random() * this.game.scenario.motive.length)];
-            this.votes[b.playerIdx] = { culpritIdx, geg, motiv };
+            const zugang = zugList.length > 0 ? zugList[Math.floor(Math.random() * zugList.length)] : "";
+            const gegenstand = gegList.length > 0 ? gegList[Math.floor(Math.random() * gegList.length)] : "";
+            const motiv = motList.length > 0 ? motList[Math.floor(Math.random() * motList.length)] : "";
+            this.votes[b.playerIdx] = { culpritIdx, zugang, gegenstand, motiv };
           }
         }
       } else if (this.phase !== "reveal") {

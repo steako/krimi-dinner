@@ -103,6 +103,7 @@
       name: p.name,
       role: p.role,
       vibe: p.vibe,
+      backstory: p.backstory || p.vibe,
     }));
 
     const payload = {
@@ -113,8 +114,11 @@
       cast,
       orte: game.scenario.orte,
       zeitfenster: game.scenario.zeitfenster,
+      zugaenge: game.scenario.zugaenge || [],
       gegenstaende: game.scenario.gegenstaende,
+      spuren: game.scenario.spuren || [],
       motive: game.scenario.motive,
+      alibis: game.scenario.alibis || [],
       hinweise_exact: cluesMap,
     };
 

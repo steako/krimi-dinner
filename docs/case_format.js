@@ -11,10 +11,25 @@
 
   const FORMAT_VERSION = "krimi-case/v1";
   const ATTR_MAP = {
-    ort: "orte",
-    zeit: "zeitfenster",
-    geg: "gegenstaende",
+    aufenthalt: "orte",
+    zeitluecke: "zeitfenster",
+    zugang: "zugaenge",
+    gegenstand: "gegenstaende",
+    spur: "spuren",
     motiv: "motive",
+    alibi: "alibis",
+  };
+  const ATTR_ALIAS = {
+    ort: "aufenthalt",
+    zeit: "zeitluecke",
+    geg: "gegenstand",
+    aufenthalt: "aufenthalt",
+    zeitluecke: "zeitluecke",
+    zugang: "zugang",
+    gegenstand: "gegenstand",
+    spur: "spur",
+    motiv: "motiv",
+    alibi: "alibi",
   };
 
   function isNonEmptyStr(v) {
@@ -49,6 +64,24 @@
       .slice(0, 40) || "custom_case";
   }
 
+  function defaultZugaenge(profileId) {
+    return profileId === "familie"
+      ? ["Hintertür", "Abkürzung über den Flur", "Vorhang-Durchgang", "Seitentür", "Offenes Fenster", "Geheime Ecke"]
+      : ["Zweitschlüssel", "Verbindungstür", "Dienstbotentreppe", "Seiteneingang", "Offener Balkon", "Service-Durchgang"];
+  }
+
+  function defaultSpuren(profileId) {
+    return profileId === "familie"
+      ? ["Puderzucker-Krümel", "Bunter Kreidestaub", "Gold-Glitzer", "Winziges Blatt", "Kleiner Aufkleber", "Blauer Fussel"]
+      : ["Wachstropfen am Ärmel", "Feiner Staub am Schuh", "Tintenfleck", "Dunkle Stofffaser", "Auffälliger Duft", "Kratzer am Knopf"];
+  }
+
+  function defaultAlibis(profileId) {
+    return profileId === "familie"
+      ? ["Kurz allein unterwegs", "Uhrzeit passt nicht ganz", "Niemand hat dich gesehen", "Kurz gewunken", "Auf Gruppenfoto", "Vom Zeugen bestätigt"]
+      : ["Unbestätigtes Solo-Alibi", "Widersprüchliche Zeitangabe", "Kurze Lücke ohne Zeugen", "Kurz vom Personal gesehen", "Auf Foto im Hintergrund", "Telefonisch teilweise belegt"];
+  }
+
   function defaultHarmlessSecrets(profileId) {
     if (profileId === "familie") {
       return [
@@ -77,8 +110,27 @@
       "Du hast vor dem Essen nervös deine Einladung zerknittert.",
       "Du hast jemanden beobachtet, der eilig den Raum verließ, weißt aber nicht wen.",
       "Du trägst ein Schmuckstück, das du nur für heute Abend ausgeliehen hast.",
-      "Du hast ein Gerücht gehört, das du lieber nicht laut aussprichst.",
+      "Du hast ein Gerücht gehört, das du lieber nicht laut ausspricht.",
       "Du hast einen Zweitschlüssel gefunden und ihn vorerst eingesteckt.",
+    ];
+  }
+
+  function defaultVictimRelations(profileId) {
+    if (profileId === "familie") {
+      return [
+        { label: "Große Wette", intensity: 3, detail: "Du hast mit {VICTIM} gewettet, dass du heute das beste Team anführst!" },
+        { label: "Riesige Neugier", intensity: 3, detail: "Du wolltest unbedingt schon früher in {VICTIM}s Geheimnis schauen." },
+        { label: "Kleines Missverständnis", intensity: 2, detail: "{VICTIM} hat vorhin über einen Spaß gelacht und du bist neugierig geworden." },
+        { label: "Gute Tipps", intensity: 2, detail: "{VICTIM} hat dir vorhin noch geholfen, alle Räume zu finden." },
+        { label: "Treuer Helfer", intensity: 1, detail: "Du freust dich einfach, heute bei {VICTIM} mitzuspielen." },
+      ];
+    }
+    return [
+      { label: "Offene Rechnung", intensity: 3, detail: "Zwischen dir und {VICTIM} gab es kurz vor dem Dinner einen ernsten Konflikt." },
+      { label: "Gefährliches Wissen", intensity: 3, detail: "{VICTIM} wusste mehr über deine Vergangenheit, als dir lieb war." },
+      { label: "Ungeklärter Deal", intensity: 2, detail: "{VICTIM} hielt ein Versprechen zurück, auf das du seit Monaten wartest." },
+      { label: "Kritische Distanz", intensity: 2, detail: "Du schätzt {VICTIM}s Einfluss, traust aber seinen Motiven nicht ganz." },
+      { label: "Höfliche Bekanntschaft", intensity: 1, detail: "Du kennst {VICTIM} vor allem von formellen Anlässen." },
     ];
   }
 
@@ -104,11 +156,27 @@
     const zeitfenster = cleanStrArray(obj.zeitfenster);
     const gegenstaende = cleanStrArray(obj.gegenstaende);
     const motive = cleanStrArray(obj.motive);
+    let zugaenge = cleanStrArray(obj.zugaenge);
+    let spuren = cleanStrArray(obj.spuren);
+    let alibis = cleanStrArray(obj.alibis);
 
     if (orte.length < 3) errors.push("„orte“ braucht mindestens 3 eindeutige Einträge (empfohlen: 6).");
     if (zeitfenster.length < 2) errors.push("„zeitfenster“ braucht mindestens 2 eindeutige Einträge (empfohlen: 4).");
     if (gegenstaende.length < 3) errors.push("„gegenstaende“ braucht mindestens 3 eindeutige Einträge (empfohlen: 7).");
     if (motive.length < 3) errors.push("„motive“ braucht mindestens 3 eindeutige Einträge (empfohlen: 6).");
+
+    if (zugaenge.length < 3) {
+      warnings.push("„zugaenge“ fehlt oder hat < 3 Einträge — Standard-Zugänge werden ergänzt.");
+      zugaenge = defaultZugaenge(profileId);
+    }
+    if (spuren.length < 3) {
+      warnings.push("„spuren“ fehlt oder hat < 3 Einträge — Standard-Spuren werden ergänzt.");
+      spuren = defaultSpuren(profileId);
+    }
+    if (alibis.length < 3) {
+      warnings.push("„alibis“ fehlt oder hat < 3 Einträge — Standard-Alibis werden ergänzt.");
+      alibis = defaultAlibis(profileId);
+    }
 
     const characters = [];
     if (!Array.isArray(obj.characters)) {
@@ -130,6 +198,8 @@
           name,
           role: c.role.trim(),
           vibe: isNonEmptyStr(c.vibe) ? c.vibe.trim() : "Rätselhafter Gast am Tisch.",
+          backstory: isNonEmptyStr(c.backstory) ? c.backstory.trim() : (isNonEmptyStr(c.vibe) ? c.vibe.trim() : "Hat eigene Gründe für die Einladung heute Abend."),
+          speakingTip: isNonEmptyStr(c.speakingTip) ? c.speakingTip.trim() : "Spiele deine Rolle lebendig und notiere alle Aussagen genau.",
         });
       });
       if (characters.length < 5) {
@@ -151,6 +221,21 @@
       harmlessSecrets.push(extras[harmlessSecrets.length % extras.length]);
     }
 
+    let victimRelations = [];
+    if (Array.isArray(obj.victimRelations) && obj.victimRelations.length > 0) {
+      victimRelations = obj.victimRelations
+        .filter((vr) => vr && isNonEmptyStr(vr.label) && isNonEmptyStr(vr.detail))
+        .map((vr) => ({
+          label: vr.label.trim(),
+          intensity: [1, 2, 3].includes(Number(vr.intensity)) ? Number(vr.intensity) : 2,
+          detail: vr.detail.trim(),
+        }));
+    }
+    if (victimRelations.length < 3) {
+      warnings.push("„victimRelations“ fehlt oder hat < 3 Einträge — Standard-Beziehungen zum Opfer werden ergänzt.");
+      victimRelations = defaultVictimRelations(profileId);
+    }
+
     if (errors.length > 0) {
       return { ok: false, mode: "scenario", errors, warnings };
     }
@@ -163,7 +248,13 @@
       title: obj.title.trim(),
       subtitle: isNonEmptyStr(obj.subtitle) ? obj.subtitle.trim() : "Extern importiertes Szenario",
       settingSummary: obj.settingSummary.trim(),
+      preCrimeEvent: isNonEmptyStr(obj.preCrimeEvent)
+        ? obj.preCrimeEvent.trim()
+        : "Kurz vor dem Vorfall steigt die Spannung am Tisch — jeder hat noch offene Fragen.",
       crimeIntro: obj.crimeIntro.trim(),
+      crimeSceneDetail: isNonEmptyStr(obj.crimeSceneDetail)
+        ? obj.crimeSceneDetail.trim()
+        : "Niemand konnte den Ort unbemerkt verlassen. Alle Spuren zeigen, dass die Antwort mitten unter euch sitzt.",
       npcVictim: {
         name: v.name.trim(),
         role: v.role.trim(),
@@ -171,8 +262,12 @@
       },
       orte,
       zeitfenster,
+      zugaenge,
       gegenstaende,
+      spuren,
       motive,
+      alibis,
+      victimRelations,
       harmlessSecrets,
       characters,
     };
@@ -196,6 +291,7 @@
       return { error: `${clueLabel}: „logic.type“ fehlt.` };
     }
     const t = rawLogic.type.trim();
+    const normAttr = (a) => ATTR_ALIAS[a] || null;
 
     const getSuspect = (name) => {
       if (!isNonEmptyStr(name)) return -1;
@@ -211,57 +307,94 @@
     };
 
     if (t === "PERSON_EQ" || t === "PERSON_NEQ") {
-      if (!ATTR_MAP[rawLogic.attr]) return { error: `${clueLabel}: ungültiges logic.attr „${rawLogic.attr}“.` };
+      const attr = normAttr(rawLogic.attr);
+      if (!attr) return { error: `${clueLabel}: ungültiges logic.attr „${rawLogic.attr}“.` };
       const p = rawLogic.p !== undefined ? rawLogic.p : getSuspect(rawLogic.pName);
-      const val = getValIdx(rawLogic.attr, rawLogic.val);
+      const val = getValIdx(attr, rawLogic.val);
       if (p < 0 || !Number.isInteger(p) || p >= suspectIndexByName.size) return { error: `${clueLabel}: unbekannte Person „${rawLogic.pName ?? rawLogic.p}“.` };
-      if (val < 0) return { error: `${clueLabel}: unbekannter Wert „${rawLogic.val}“ für ${rawLogic.attr}.` };
-      return { clue: { type: t, attr: rawLogic.attr, p, val } };
+      if (val < 0) return { error: `${clueLabel}: unbekannter Wert „${rawLogic.val}“ für ${attr}.` };
+      return { clue: { type: t, attr, p, val } };
     }
 
     if (t === "PERSON_IN_PAIR" || t === "PERSON_NEQ_PAIR") {
-      if (!ATTR_MAP[rawLogic.attr]) return { error: `${clueLabel}: ungültiges logic.attr „${rawLogic.attr}“.` };
+      const attr = normAttr(rawLogic.attr);
+      if (!attr) return { error: `${clueLabel}: ungültiges logic.attr „${rawLogic.attr}“.` };
       const p = rawLogic.p !== undefined ? rawLogic.p : getSuspect(rawLogic.pName);
-      const v1 = getValIdx(rawLogic.attr, rawLogic.v1);
-      const v2 = getValIdx(rawLogic.attr, rawLogic.v2);
+      const v1 = getValIdx(attr, rawLogic.v1);
+      const v2 = getValIdx(attr, rawLogic.v2);
       if (p < 0 || !Number.isInteger(p) || p >= suspectIndexByName.size) return { error: `${clueLabel}: unbekannte Person „${rawLogic.pName ?? rawLogic.p}“.` };
       if (v1 < 0 || v2 < 0) return { error: `${clueLabel}: ungültiges Wertepaar (${rawLogic.v1}, ${rawLogic.v2}).` };
-      return { clue: { type: t, attr: rawLogic.attr, p, v1, v2 } };
+      return { clue: { type: t, attr, p, v1, v2 } };
     }
 
     if (t === "SAME_ATTR" || t === "DIFF_ATTR") {
-      if (!ATTR_MAP[rawLogic.attr]) return { error: `${clueLabel}: ungültiges logic.attr „${rawLogic.attr}“.` };
+      const attr = normAttr(rawLogic.attr);
+      if (!attr) return { error: `${clueLabel}: ungültiges logic.attr „${rawLogic.attr}“.` };
       const p1 = rawLogic.p1 !== undefined ? rawLogic.p1 : getSuspect(rawLogic.p1Name);
       const p2 = rawLogic.p2 !== undefined ? rawLogic.p2 : getSuspect(rawLogic.p2Name);
       if (p1 < 0 || p2 < 0 || p1 === p2) return { error: `${clueLabel}: ungültige Personen für ${t}.` };
-      return { clue: { type: t, attr: rawLogic.attr, p1, p2 } };
+      return { clue: { type: t, attr, p1, p2 } };
     }
 
     if (t === "GROUP_NEQ" || t === "AT_LEAST_ONE_EQ") {
-      if (!ATTR_MAP[rawLogic.attr]) return { error: `${clueLabel}: ungültiges logic.attr „${rawLogic.attr}“.` };
+      const attr = normAttr(rawLogic.attr);
+      if (!attr) return { error: `${clueLabel}: ungültiges logic.attr „${rawLogic.attr}“.` };
       const rawPs = Array.isArray(rawLogic.ps)
         ? rawLogic.ps
         : Array.isArray(rawLogic.pNames)
         ? rawLogic.pNames.map(getSuspect)
         : [];
       const ps = rawPs.filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < suspectIndexByName.size);
-      const val = getValIdx(rawLogic.attr, rawLogic.val);
+      const val = getValIdx(attr, rawLogic.val);
       if (ps.length < 2) return { error: `${clueLabel}: ${t} braucht mindestens 2 gültige Verdächtige in pNames/ps.` };
-      if (val < 0) return { error: `${clueLabel}: unbekannter Wert „${rawLogic.val}“ für ${rawLogic.attr}.` };
-      return { clue: { type: t, attr: rawLogic.attr, ps, val } };
+      if (val < 0) return { error: `${clueLabel}: unbekannter Wert „${rawLogic.val}“ für ${attr}.` };
+      return { clue: { type: t, attr, ps, val } };
     }
 
     if (t === "CROSS_EQ_IMPLIES_NEQ") {
-      if (!ATTR_MAP[rawLogic.attrA] || !ATTR_MAP[rawLogic.attrB]) {
-        return { error: `${clueLabel}: ungültige Attribute attrA/attrB.` };
-      }
-      const valA = getValIdx(rawLogic.attrA, rawLogic.valA);
-      const valB = getValIdx(rawLogic.attrB, rawLogic.valB);
+      const attrA = normAttr(rawLogic.attrA);
+      const attrB = normAttr(rawLogic.attrB);
+      if (!attrA || !attrB) return { error: `${clueLabel}: ungültige Attribute attrA/attrB.` };
+      const valA = getValIdx(attrA, rawLogic.valA);
+      const valB = getValIdx(attrB, rawLogic.valB);
       if (valA < 0 || valB < 0) return { error: `${clueLabel}: unbekannte Werte valA/valB.` };
-      return { clue: { type: t, attrA: rawLogic.attrA, valA, attrB: rawLogic.attrB, valB } };
+      return { clue: { type: t, attrA, valA, attrB, valB } };
     }
 
     return { error: `${clueLabel}: unbekannter logic.type „${t}“.` };
+  }
+
+  function normalizeCrimeFacts(rawCf, warnings, profileId) {
+    const cf = rawCf || {};
+    const tatort = isNonEmptyStr(cf.tatort) ? cf.tatort.trim() : isNonEmptyStr(cf.ort) ? cf.ort.trim() : "";
+    const zeitluecke = isNonEmptyStr(cf.zeitluecke) ? cf.zeitluecke.trim() : isNonEmptyStr(cf.zeit) ? cf.zeit.trim() : "";
+    const gegenstand = isNonEmptyStr(cf.gegenstand) ? cf.gegenstand.trim() : isNonEmptyStr(cf.geg) ? cf.geg.trim() : "";
+    const motiv = isNonEmptyStr(cf.motiv) ? cf.motiv.trim() : "";
+    let zugang = isNonEmptyStr(cf.zugang) ? cf.zugang.trim() : "";
+    let spur = isNonEmptyStr(cf.spur) ? cf.spur.trim() : "";
+
+    if (!zugang) {
+      zugang = defaultZugaenge(profileId)[0];
+      warnings.push("v1-Kompatibilität: „crimeFacts.zugang“ fehlte und wurde mit einem Standardwert ergänzt.");
+    }
+    if (!spur) {
+      spur = defaultSpuren(profileId)[0];
+      warnings.push("v1-Kompatibilität: „crimeFacts.spur“ fehlte und wurde mit einem Standardwert ergänzt.");
+    }
+    return { tatort, zeitluecke, zugang, gegenstand, spur, motiv };
+  }
+
+  function normalizeOwnFacts(rawOf, profileId, fallbackZugang, fallbackSpur, fallbackAlibi) {
+    if (!rawOf || typeof rawOf !== "object") return null;
+    return {
+      aufenthalt: isNonEmptyStr(rawOf.aufenthalt) ? rawOf.aufenthalt.trim() : isNonEmptyStr(rawOf.ort) ? rawOf.ort.trim() : "",
+      zeitluecke: isNonEmptyStr(rawOf.zeitluecke) ? rawOf.zeitluecke.trim() : isNonEmptyStr(rawOf.zeit) ? rawOf.zeit.trim() : "",
+      zugang: isNonEmptyStr(rawOf.zugang) ? rawOf.zugang.trim() : fallbackZugang,
+      gegenstand: isNonEmptyStr(rawOf.gegenstand) ? rawOf.gegenstand.trim() : isNonEmptyStr(rawOf.geg) ? rawOf.geg.trim() : "",
+      spur: isNonEmptyStr(rawOf.spur) ? rawOf.spur.trim() : fallbackSpur,
+      motiv: isNonEmptyStr(rawOf.motiv) ? rawOf.motiv.trim() : "",
+      alibi: isNonEmptyStr(rawOf.alibi) ? rawOf.alibi.trim() : fallbackAlibi,
+    };
   }
 
   function validateAndBuildFixedCase(obj, engine, scenariosLib) {
@@ -280,12 +413,11 @@
       errors.push(`„players“ muss zwischen 5 und 12 Personen enthalten (aktuell: ${rawPlayers.length}).`);
     }
 
-    const cf = obj.crimeFacts || {};
-    for (const key of ["ort", "zeit", "geg", "motiv"]) {
+    const cf = normalizeCrimeFacts(obj.crimeFacts, warnings, profileId);
+    for (const key of ["tatort", "zeitluecke", "gegenstand", "motiv"]) {
       if (!isNonEmptyStr(cf[key])) errors.push(`„crimeFacts.${key}“ fehlt oder ist leer.`);
     }
 
-    // Check names, culprits, victims
     const seenNames = new Set();
     let culpritPlayerIdx = -1;
     let victimPlayerIdx = -1;
@@ -325,25 +457,41 @@
       return { ok: false, mode: "fixed_case", errors, warnings };
     }
 
-    // Collect domains (use explicit obj.domains if provided, otherwise derive from crimeFacts + players' ownFacts)
+    const defZug = defaultZugaenge(profileId);
+    const defSpur = defaultSpuren(profileId);
+    const defAlibi = defaultAlibis(profileId);
+    const normalizedOwnFactsList = rawPlayers.map((p, idx) => {
+      if (idx === victimPlayerIdx) return null;
+      const zFb = idx === culpritPlayerIdx ? cf.zugang : defZug[(idx + 1) % defZug.length];
+      const sFb = idx === culpritPlayerIdx ? cf.spur : defSpur[(idx + 1) % defSpur.length];
+      const aFb = defAlibi[idx % defAlibi.length];
+      return normalizeOwnFacts(p.ownFacts, profileId, zFb, sFb, aFb);
+    });
+
     const dIn = obj.domains || {};
-    const collectDomain = (fieldKey, factKey) => {
+    const collectDomain = (fieldKey, factKey, extraDefaults = []) => {
       const base = cleanStrArray(dIn[fieldKey]);
       const add = (val) => {
         if (isNonEmptyStr(val) && !base.includes(val.trim())) base.push(val.trim());
       };
-      add(cf[factKey]);
-      rawPlayers.forEach((p) => {
-        if (p.ownFacts && isNonEmptyStr(p.ownFacts[factKey])) add(p.ownFacts[factKey]);
+      if (factKey && cf[factKey]) add(cf[factKey]);
+      normalizedOwnFactsList.forEach((of) => {
+        if (of && isNonEmptyStr(of[factKey === "tatort" ? "aufenthalt" : factKey])) {
+          add(of[factKey === "tatort" ? "aufenthalt" : factKey]);
+        }
       });
+      extraDefaults.forEach(add);
       return base;
     };
 
     const domains = {
-      orte: collectDomain("orte", "ort"),
-      zeitfenster: collectDomain("zeitfenster", "zeit"),
-      gegenstaende: collectDomain("gegenstaende", "geg"),
+      orte: collectDomain("orte", "tatort"),
+      zeitfenster: collectDomain("zeitfenster", "zeitluecke"),
+      zugaenge: collectDomain("zugaenge", "zugang", defZug),
+      gegenstaende: collectDomain("gegenstaende", "gegenstand"),
+      spuren: collectDomain("spuren", "spur", defSpur),
       motive: collectDomain("motive", "motiv"),
+      alibis: collectDomain("alibis", "alibi", defAlibi),
     };
 
     const suspectPlayerIndices = [];
@@ -359,40 +507,45 @@
     });
 
     const culpritSuspectIdx = suspectPlayerIndices.indexOf(culpritPlayerIdx);
-
     const crime = {
-      ort: domains.orte.indexOf(cf.ort.trim()),
-      zeit: domains.zeitfenster.indexOf(cf.zeit.trim()),
-      geg: domains.gegenstaende.indexOf(cf.geg.trim()),
-      motiv: domains.motive.indexOf(cf.motiv.trim()),
+      zeitluecke: domains.zeitfenster.indexOf(cf.zeitluecke),
+      zugang: domains.zugaenge.indexOf(cf.zugang),
+      gegenstand: domains.gegenstaende.indexOf(cf.gegenstand),
+      spur: domains.spuren.indexOf(cf.spur),
+      motiv: domains.motive.indexOf(cf.motiv),
     };
 
-    // Build suspects truth state
     const suspects = suspectPlayerIndices.map((pIdx, sIdx) => {
       const p = rawPlayers[pIdx];
-      const of = p.ownFacts || {};
-      for (const k of ["ort", "zeit", "geg", "motiv"]) {
+      const of = normalizedOwnFactsList[pIdx];
+      if (!of) {
+        errors.push(`players[${pIdx}] (${p.name}) braucht „ownFacts“.`);
+        return null;
+      }
+      for (const k of ["aufenthalt", "zeitluecke", "gegenstand", "motiv"]) {
         if (!isNonEmptyStr(of[k])) {
           errors.push(`players[${pIdx}] (${p.name}) braucht „ownFacts.${k}“.`);
         }
       }
       if (pIdx === culpritPlayerIdx) {
-        for (const k of ["ort", "zeit", "geg", "motiv"]) {
-          if (isNonEmptyStr(of[k]) && of[k].trim() !== cf[k].trim()) {
+        for (const k of ["zeitluecke", "gegenstand", "motiv"]) {
+          if (isNonEmptyStr(of[k]) && of[k] !== cf[k]) {
             errors.push(`Täter*in „${p.name}“: ownFacts.${k} muss mit crimeFacts.${k} übereinstimmen.`);
           }
         }
       }
       return {
-        ort: isNonEmptyStr(of.ort) ? domains.orte.indexOf(of.ort.trim()) : -1,
-        zeit: isNonEmptyStr(of.zeit) ? domains.zeitfenster.indexOf(of.zeit.trim()) : -1,
-        geg: isNonEmptyStr(of.geg) ? domains.gegenstaende.indexOf(of.geg.trim()) : -1,
-        motiv: isNonEmptyStr(of.motiv) ? domains.motive.indexOf(of.motiv.trim()) : -1,
+        aufenthalt: domains.orte.indexOf(of.aufenthalt),
+        zeitluecke: domains.zeitfenster.indexOf(of.zeitluecke),
+        zugang: domains.zugaenge.indexOf(of.zugang),
+        gegenstand: domains.gegenstaende.indexOf(of.gegenstand),
+        spur: domains.spuren.indexOf(of.spur),
+        motiv: domains.motive.indexOf(of.motiv),
+        alibi: domains.alibis.indexOf(of.alibi),
         tier: sIdx === culpritSuspectIdx ? "culprit" : "external",
       };
     });
 
-    // Validate & collect clues
     const roundClues = { 1: [], 2: [], 3: [] };
     const allClues = [];
     let clueSeq = 1;
@@ -406,7 +559,11 @@
       const pClues = { 1: [], 2: [], 3: [] };
 
       for (const r of [1, 2, 3]) {
-        const list = p.clues && Array.isArray(p.clues[String(r)]) ? p.clues[String(r)] : p.clues && Array.isArray(p.clues[r]) ? p.clues[r] : [];
+        const list = p.clues && Array.isArray(p.clues[String(r)])
+          ? p.clues[String(r)]
+          : p.clues && Array.isArray(p.clues[r])
+          ? p.clues[r]
+          : [];
         if (list.length < 1) {
           errors.push(`Spieler „${p.name}“ hat in Runde ${r} keinen Hinweis.`);
           continue;
@@ -433,7 +590,7 @@
           }
 
           const clueObj = {
-            ...(logicObj || { type: "EXTERNAL_TEXT", attr: "ort" }),
+            ...(logicObj || { type: "EXTERNAL_TEXT", attr: "aufenthalt" }),
             id,
             round: r,
             text,
@@ -445,25 +602,41 @@
         });
       }
 
-      const defaultTasks = {
-        onboarding: `Stelle dich kurz als ${p.name.trim()} vor.`,
-        vor_der_tat: `Komme mit einem anderen Gast ins Gespräch, ohne dein Geheimnis zu verraten.`,
-        tat: isVictim
-          ? profile.ghostIntro
-          : isCulprit
-          ? `Bleib ruhig! Du bist ${profile.culpritLabel}. Lies App-Hinweise wahrheitsgemäß vor — mündlich darfst du bluffen.`
-          : `Beachte die neuen Tatort-Fakten und tausche erste Vermutungen aus.`,
-        runde_1: `Teile deinen Hinweis aus Runde 1 mit der Runde.`,
-        runde_2: `Bringe deine Spur aus Runde 2 in die Diskussion ein.`,
-        runde_3: `Nutze deinen finalen Hinweis und bereite dich auf die Abstimmung vor.`,
-        finale: `Gib deine geheime Stimme ab.`,
+      const defaultPhasePlan = {
+        onboarding: {
+          suggestedMinutes: 15,
+          headline: "Ankommen & Rolle vorstellen",
+          goals: [`Stelle dich kurz als ${p.name.trim()} vor.`, "Lies dein Dossier und deinen Status genau durch."],
+          conversationPrompt: "Was hat dich heute hierhergeführt?",
+          culpritTip: isCulprit ? "Bleib ruhig und präge dir deine Rolle ein." : null,
+        },
+        vor_der_tat: {
+          suggestedMinutes: 20,
+          headline: "Spannungen vor der Tat",
+          goals: ["Komme mit anderen Gästen ins Gespräch, ohne dein Geheimnis zu verraten."],
+          conversationPrompt: "Wen am Tisch kannst du bisher am schlechtesten einschätzen?",
+          culpritTip: isCulprit ? "Baue Vertrauen auf!" : null,
+        },
+        tat: {
+          suggestedMinutes: 15,
+          headline: isVictim ? `Du übernimmst als ${profile.ghostTitle}!` : "Erster Tatort-Befund",
+          goals: [isVictim ? profile.ghostIntro : `Prüfe den Tatort „${cf.tatort}“ und deine eigenen Fakten.`],
+          conversationPrompt: `Wo warst du kurz vor dem Vorfall bei „${cf.tatort}“?`,
+          culpritTip: isCulprit ? "Reagiere ruhig und glaubwürdig überrascht." : null,
+        },
+        runde_1: { suggestedMinutes: 30, headline: "Runde 1: Bestandsaufnahme", goals: ["Teile alle Hinweise aus Runde 1 wahrheitsgetreu."], conversationPrompt: "Sammelt zunächst alle Aufenthaltsorte!", culpritTip: isCulprit ? "Stell selbst kluge Fragen!" : null },
+        runde_2: { suggestedMinutes: 35, headline: "Runde 2: Spuren abgleichen", goals: ["Teile alle Hinweise aus Runde 2 und verbinde sie mit Runde 1."], conversationPrompt: `Wer hatte Zugang über „${cf.zugang}“?`, culpritTip: isCulprit ? "Lenke geschickt ab — lüge niemals über App-Karten!" : null },
+        runde_3: { suggestedMinutes: 35, headline: "Runde 3: Finale Spuren & Motiv", goals: ["Teile alle Hinweise aus Runde 3 vor der Abstimmung."], conversationPrompt: "Wer erfüllt wirklich alle Kriterien?", culpritTip: isCulprit ? "Letzte Bluff-Chance vor der Wahl!" : null },
+        finale: { suggestedMinutes: 20, headline: "Geheime Abstimmung", goals: ["Gib deine geheime Stimme ab."], conversationPrompt: "Wer traut sich eine Zusammenfassung zu?", culpritTip: isCulprit ? "Stimme geheim ab." : null },
       };
 
-      const tasks = { ...defaultTasks };
-      if (p.tasks && typeof p.tasks === "object") {
-        for (const k of Object.keys(defaultTasks)) {
-          if (isNonEmptyStr(p.tasks[k])) tasks[k] = p.tasks[k].trim();
-        }
+      const phasePlan = p.phasePlan && typeof p.phasePlan === "object"
+        ? { ...defaultPhasePlan, ...p.phasePlan }
+        : defaultPhasePlan;
+
+      const tasks = {};
+      for (const ph of engine.PHASES) {
+        tasks[ph.id] = (p.tasks && isNonEmptyStr(p.tasks[ph.id])) ? p.tasks[ph.id].trim() : phasePlan[ph.id].goals[0];
       }
 
       return {
@@ -472,22 +645,37 @@
         name: p.name.trim(),
         role: p.role.trim(),
         vibe: isNonEmptyStr(p.vibe) ? p.vibe.trim() : "Verdächtige Person am Tisch.",
+        backstory: isNonEmptyStr(p.backstory) ? p.backstory.trim() : (isNonEmptyStr(p.vibe) ? p.vibe.trim() : "Hat eigene Beweggründe."),
+        speakingTip: isNonEmptyStr(p.speakingTip) ? p.speakingTip.trim() : "Spiele deine Rolle aktiv mit.",
         isVictim,
         isCulprit,
-        secret: isCulprit && !isNonEmptyStr(p.secret)
-          ? `DU BIST ${profile.culpritLabel.toUpperCase()}! Dein wahres Motiv: „${cf.motiv.trim()}“.`
-          : isNonEmptyStr(p.secret)
+        secret: isNonEmptyStr(p.secret)
           ? p.secret.trim()
           : "Du hast heute Abend eine kleine Heimlichkeit, die nichts mit der Tat zu tun hat.",
-        ownFacts: isVictim
+        culpritBriefing: isCulprit
+          ? (p.culpritBriefing || {
+              headline: profile.culpritBadge,
+              summary: `Du hast die Tat in „${cf.tatort}“ begangen (${cf.zeitluecke}, Zugang „${cf.zugang}“, ${cf.gegenstand}, Spur „${cf.spur}“, Motiv „${cf.motiv}“).`,
+              ruleReminder: profile.truthRule,
+              coverStory: {
+                aufenthalt: "Weiche ruhig auf einen anderen Raum aus (solange keine App-Karte das Gegenteil nennt).",
+                zeitluecke: "Hinterfrage die Zeitangaben der anderen.",
+                gegenstand: `Spiele „${cf.gegenstand}“ herunter.`,
+                alibiTip: "Lüge niemals über eine echte App-Beweiskarte!",
+              },
+            })
+          : null,
+        innocentBriefing: isCulprit
           ? null
-          : {
-              ort: p.ownFacts.ort.trim(),
-              zeit: p.ownFacts.zeit.trim(),
-              geg: p.ownFacts.geg.trim(),
-              motiv: p.ownFacts.motiv.trim(),
-            },
+          : (p.innocentBriefing || {
+              headline: profile.innocentBadge,
+              text: "Du hast die Tat NICHT begangen! Hilf mit, die echte Täter*in zu entlarven.",
+            }),
+        victimRelation: p.victimRelation || null,
+        relationships: Array.isArray(p.relationships) ? p.relationships : [],
+        ownFacts: isVictim ? null : normalizedOwnFactsList[pIdx],
         clues: pClues,
+        phasePlan,
         tasks,
       };
     });
@@ -497,10 +685,13 @@
     }
 
     const domainSizes = {
-      ort: domains.orte.length,
-      zeit: domains.zeitfenster.length,
-      geg: domains.gegenstaende.length,
+      aufenthalt: domains.orte.length,
+      zeitluecke: domains.zeitfenster.length,
+      zugang: domains.zugaenge.length,
+      gegenstand: domains.gegenstaende.length,
+      spur: domains.spuren.length,
       motiv: domains.motive.length,
+      alibi: domains.alibis.length,
     };
 
     const truthState = { suspects, crime, domainSizes };
@@ -511,11 +702,16 @@
       title: obj.title.trim(),
       subtitle: isNonEmptyStr(obj.subtitle) ? obj.subtitle.trim() : "Extern importierter Fall",
       settingSummary: obj.settingSummary.trim(),
+      preCrimeEvent: isNonEmptyStr(obj.preCrimeEvent) ? obj.preCrimeEvent.trim() : "",
       crimeIntro: obj.crimeIntro.trim(),
+      crimeSceneDetail: isNonEmptyStr(obj.crimeSceneDetail) ? obj.crimeSceneDetail.trim() : "",
       orte: domains.orte,
       zeitfenster: domains.zeitfenster,
+      zugaenge: domains.zugaenge,
       gegenstaende: domains.gegenstaende,
+      spuren: domains.spuren,
       motive: domains.motive,
+      alibis: domains.alibis,
       npcVictim: victimMode === "player"
         ? { name: builtPlayers[victimPlayerIdx].name, role: builtPlayers[victimPlayerIdx].role, bio: "Einer von euch!" }
         : {
@@ -527,6 +723,7 @@
 
     const seed = Number.isInteger(Number(obj.seed)) && Number(obj.seed) > 0 ? Number(obj.seed) : 7777;
     const game = {
+      version: 2,
       seed,
       profileId,
       profile,
@@ -541,12 +738,7 @@
       suspectNames,
       domainSizes,
       crime,
-      crimeFacts: {
-        ort: cf.ort.trim(),
-        zeit: cf.zeit.trim(),
-        geg: cf.geg.trim(),
-        motiv: cf.motiv.trim(),
-      },
+      crimeFacts: cf,
       truthState,
       roundClues,
       allClues,
@@ -561,15 +753,24 @@
             isPlayer: true,
           }
         : { ...scenario.npcVictim, isPlayer: false },
+      forensicBriefings: obj.forensicBriefings || {
+        tat: { title: `Tatort: ${cf.tatort}`, text: scenario.crimeSceneDetail || scenario.crimeIntro },
+        runde_1: { title: "Runde 1: Bestandsaufnahme", text: "Sammelt alle Aufenthaltsorte und Alibis." },
+        runde_2: { title: "Runde 2: Forensik", text: `Bestätigt: ${cf.zeitluecke}, Zugang „${cf.zugang}“, ${cf.gegenstand}.` },
+        runde_3: { title: "Runde 3: Spur & Motiv", text: `Bestätigt: Spur „${cf.spur}“, Motiv „${cf.motiv}“.` },
+      },
       isExternalFixedCase: true,
       externalProofSteps: Array.isArray(obj.proofSteps) ? cleanStrArray(obj.proofSteps) : null,
     };
 
-    // Mathematical verification if ALL clues provide structured logic
     let verification;
     let verificationStatus;
     if (totalClues > 0 && cluesWithLogic === totalClues) {
-      verification = engine.verifyCaseIntegrity(game);
+      verification = engine.verifyCaseIntegrity(game, {
+        minCluesPerPlayerPerRound: 1,
+        skipDiversityCheck: true,
+        allowR1Elimination: true,
+      });
       if (!verification.ok) {
         return {
           ok: false,
@@ -697,7 +898,9 @@
       title: game.scenario.title,
       subtitle: game.scenario.subtitle,
       settingSummary: game.scenario.settingSummary,
+      preCrimeEvent: game.scenario.preCrimeEvent || "",
       crimeIntro: game.scenario.crimeIntro,
+      crimeSceneDetail: game.scenario.crimeSceneDetail || "",
       victim: game.victimMode === "npc" ? {
         name: game.victimDisplay.name,
         role: game.victimDisplay.role,
@@ -708,17 +911,26 @@
       domains: {
         orte: game.scenario.orte.slice(),
         zeitfenster: game.scenario.zeitfenster.slice(),
+        zugaenge: (game.scenario.zugaenge || []).slice(),
         gegenstaende: game.scenario.gegenstaende.slice(),
+        spuren: (game.scenario.spuren || []).slice(),
         motive: game.scenario.motive.slice(),
+        alibis: (game.scenario.alibis || []).slice(),
       },
       players: game.players.map((pl) => ({
         name: pl.name,
         role: pl.role,
         vibe: pl.vibe,
+        backstory: pl.backstory,
+        speakingTip: pl.speakingTip,
         isCulprit: !!pl.isCulprit,
         isVictim: !!pl.isVictim,
         secret: pl.secret,
+        culpritBriefing: pl.culpritBriefing || undefined,
+        victimRelation: pl.victimRelation || undefined,
+        relationships: pl.relationships || [],
         ownFacts: pl.ownFacts ? { ...pl.ownFacts } : null,
+        phasePlan: pl.phasePlan || undefined,
         tasks: { ...pl.tasks },
         clues: {
           1: pl.clues[1].map((c) => {
@@ -747,9 +959,13 @@
       title: "Mord im Nachtzug „Nordstern“",
       subtitle: "Ein abgeriegelter Schlafwagen zwischen Hamburg und Zürich.",
       settingSummary:
-        "Zwischen dichten Nebelschwaden rast der Luxus-Nachtzug „Nordstern“ durch die Nacht. Ein einflussreicher Kunstsammler hat fünf bis acht alte Weggefährten eingeladen — doch nicht jeder soll Zürich unbeschadet erreichen.",
+        "Zwischen dichten Nebelschwaden rast der Luxus-Nachtzug „Nordstern“ durch die Nacht. Ein einflussreicher Kunstsammler hat seine engsten Geschäftspartner und Rivalen eingeladen.\n\nNoch vor dem Hauptgang im Speisewagen ließ er durchblicken, dass er in Zürich unbequeme Wahrheiten veröffentlichen will.",
+      preCrimeEvent:
+        "Während der Kellner den Aperitif einschenkt, verschwindet der Gastgeber kurz mit einer versiegelten Mappe Richtung Schlafwagen. Zwei Minuten später bremst der Zug scharf ab.",
       crimeIntro:
         "Bei der Notbremsung im Tunnel fällt das Abteillicht für zwei Minuten aus. Als die Lampen flackern, steht fest: Der Gastgeber ist tot — und kein Abteil wurde seit dem letzten Halt geöffnet.",
+      crimeSceneDetail:
+        "Die Notbremse wurde gezielt im Dienstgang betätigt, eine Seitentür stand nur einen Spalt offen, und der Zug fährt erst in einer Stunde wieder ein. Der Täter ist sicher noch im Wagen.",
       npcVictim: {
         name: "Konrad von Esche",
         role: "Sammler & Finanzier",
@@ -757,6 +973,7 @@
       },
       orte: ["Speisewagen", "Aussichts-Lounge", "Schlafwagen A", "Gepäckabteil", "Barwagen", "Dienstgang"],
       zeitfenster: ["22:00–22:20", "22:20–22:40", "22:40–23:00", "23:00–23:20"],
+      zugaenge: ["Messing-Zweitschlüssel", "Verbindungstür am Dienstgang", "Gepäck-Durchreiche", "Schmaler Gang hinter der Bar", "Notriegel am Schlafwagen", "Offene Plattform-Tür"],
       gegenstaende: [
         "Messing-Abteilschlüssel",
         "Zerbrochenes Monokel",
@@ -766,6 +983,7 @@
         "Antiker Füllfederhalter",
         "Gefaltetes Telegramm",
       ],
+      spuren: ["Rußstreifen am Ärmel", "Schwarzer Tintenfleck", "Feine Seidenfaser", "Kaffeefleck auf dem Billet", "Metallstaub an den Fingern", "Regentropfen am Mantel"],
       motive: [
         "Erpressung mit alten Briefen",
         "Streit um eine gefälschte Skizze",
@@ -773,6 +991,21 @@
         "Geheimer Verrat an die Presse",
         "Unerledigte Schulden",
         "Verhinderung einer Enterbung",
+      ],
+      alibis: [
+        "Unbestätigtes Solo-Alibi im Abteil",
+        "Widersprüchliche Zeitangabe zur Bremsung",
+        "Kurz allein ohne Zeugen",
+        "Vom Schaffner im Flur kurz erkannt",
+        "Im Speisewagen auf Foto im Hintergrund",
+        "Durch bezahlten Beleg an der Bar teilweise gestützt",
+      ],
+      victimRelations: [
+        { label: "Erzwungene Enthüllung", intensity: 3, detail: "{VICTIM} drohte, deine geheimen Briefe noch in Zürich der Presse zu übergeben." },
+        { label: "Geklautes Gutachten", intensity: 3, detail: "Eine Skizze, die dich retten sollte, wollte {VICTIM} als Fälschung abstempeln." },
+        { label: "Hohe Spielschulden", intensity: 2, detail: "{VICTIM} erinnerte dich im Speisewagen kühl an eine offene Rückzahlung." },
+        { label: "Alter Verrat", intensity: 2, detail: "Seit einem früheren Geschäft redet ihr nur noch unterkühlt miteinander." },
+        { label: "Ruhige Distanz", intensity: 1, detail: "Du fährst meist auf eigene Faust und kennst {VICTIM} nur flüchtig." },
       ],
       harmlessSecrets: [
         "Du hast heimlich den Sitzplatz getauscht, um näher am Fenster zu sitzen.",
@@ -785,12 +1018,12 @@
         "Du wolltest eigentlich in Frankfurt aussteigen.",
       ],
       characters: [
-        { name: "Dr. Vera Lindemann", role: "Kunsthistorikerin", vibe: "Scharfsinnig, bestimmt, erkennt jede Fälschung." },
-        { name: "Maximilian Berger", role: "Zugschaffner im VIP-Dienst", vibe: "Höflich, weiß genau, welche Tür wann klappert." },
-        { name: "Sonia Keller", role: "Reisejournalistin", vibe: "Stellt genau die Fragen, die niemand beantworten will." },
-        { name: "Anton Graf von Roth", role: "Ehemaliger Diplomat", vibe: "Weltgewandt, glatt, redet gern um den heißen Brei." },
-        { name: "Hannah Busch", role: "Privatsekretärin", vibe: "Organisiert, still, verpasst kein einziges Detail." },
-        { name: "David Novak", role: "Antiquitätenhändler", vibe: "Charmant, aber spürbar unter finanziellem Druck." },
+        { name: "Dr. Vera Lindemann", role: "Kunsthistorikerin", vibe: "Scharfsinnig, bestimmt, erkennt jede Fälschung.", backstory: "Sie sollte die Skizzen in Zürich offiziell prüfen.", speakingTip: "Prüfe genau, welche Details nicht ins Bild passen." },
+        { name: "Maximilian Berger", role: "Zugschaffner im VIP-Dienst", vibe: "Höflich, weiß genau, welche Tür wann klappert.", backstory: "Er bedient diese Strecke seit zehn Jahren und kennt jeden Winkel.", speakingTip: "Frag nach Zugangswegen und Schlüsselkarten." },
+        { name: "Sonia Keller", role: "Reisejournalistin", vibe: "Stellt genau die Fragen, die niemand beantworten will.", backstory: "Ein anonymer Tipp lockte sie in den Nachtzug.", speakingTip: "Notiere jede kleine Ausrede und vergleiche sie." },
+        { name: "Anton Graf von Roth", role: "Ehemaliger Diplomat", vibe: "Weltgewandt, glatt, redet gern um den heißen Brei.", backstory: "Ein altes Dossier könnte seinen guten Ruf ruinieren.", speakingTip: "Bleib gelassen und stell elegante Gegenfragen." },
+        { name: "Hannah Busch", role: "Privatsekretärin", vibe: "Organisiert, still, verpasst kein einziges Detail.", backstory: "Sie verwaltete Termine, Telegramme und Schlüssel.", speakingTip: "Liefere scharfe Beobachtungen zum richtigen Moment." },
+        { name: "David Novak", role: "Antiquitätenhändler", vibe: "Charmant, aber spürbar unter finanziellem Druck.", backstory: "Ein geplatzter Deal in Hamburg setzte ihm schwer zu.", speakingTip: "Verteidige deine Finanzen, aber behalte den Überblick." },
       ],
     };
   }

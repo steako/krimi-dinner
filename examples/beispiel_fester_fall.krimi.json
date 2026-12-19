@@ -7,18 +7,22 @@
   "seed": 4242,
   "title": "Das verschwundene Goldrezept im Grand-Hotel",
   "subtitle": "Ein legendärer Schokoladenkuchen, eine große Back-Gala und ein leerer Tresor!",
-  "settingSummary": "Heute Abend steigt das große Fest im Grand-Hotel „Zuckerhut“. Das streng geheime Rezept für die berühmte Gold-Torte wurde sicher verwahrt — bis jemand es heimlich stibitzt hat!",
-  "crimeIntro": "Gerade als die große Glocken-Uhr schlägt, fällt der Strom in der Backstube kurz aus. Als das Licht wieder angeht, ist der Tresor leer! Zum Glück hat jeder von euch wichtige Spuren bemerkt.",
+  "settingSummary": "Heute Abend steigt das große Fest im berühmten Grand-Hotel „Zuckerhut“! Aus aller Welt sind Back-Fans, Reporter und kleine Spürnasen angereist, weil Meister Praliné endlich sein legendäres Gold-Torten-Rezept lüften will.\n\nDoch schon vor der Eröffnung tuscheln alle: Die Geheimzutat soll einzigartig sein — und fast jede Person in der Runde hat einen eigenen Wunsch oder eine lustige Wette rund um das Rezeptbuch!",
+  "preCrimeEvent": "Bevor die großen Torten hereingerollt werden, stellt Meister Praliné das glänzende Rezeptbuch ein letztes Mal vor und versperrt es im kleinen Küchentresor. Alle schauen begeistert — und plötzlich ist es verdächtig still im Flur!",
+  "crimeIntro": "Gerade als die große Glocken-Uhr schlägt, flackert der Strom in der Backstube kurz aus! Als das warme Licht wieder angeht, steht der Küchentresor einen Spalt offen — das Goldrezept ist spurlos verschwunden!",
+  "crimeSceneDetail": "Nichts wurde kaputt gemacht, aber auf der Marmorplatte schimmert eine winzige Spur, und der kleine Zweitschlüssel lag nicht mehr an seinem Haken. Alle Türen zum Schneegarten sind zu — der Schlingel ist noch im Hotel!",
   "victim": {
     "name": "Chef-Konditor Meister Praliné",
     "role": "Berühmter Torten-Erfinder",
-    "bio": "Er hatte das goldene Rezeptbuch seit 30 Jahren gehütet wie einen Schatz. Jetzt steht das Fest auf der Kippe — findet heraus, wer das Rezept gemopst hat!"
+    "bio": "Er hatte das goldene Rezeptbuch seit 30 Jahren gehütet wie einen Schatz. Er ist fröhlich, ein bisschen streng bei Zuckerguss — und jetzt braucht er unbedingt eure Detektiv-Hilfe!"
   },
   "crimeFacts": {
-    "ort": "Backstube",
-    "zeit": "16:00–16:15",
-    "geg": "Klebriger Silberlöffel",
-    "motiv": "Wollte das Rezept für Mama abschreiben"
+    "tatort": "Backstube",
+    "zeitluecke": "16:00–16:15",
+    "zugang": "Durchreiche neben dem Ofen",
+    "gegenstand": "Mehlige Schürze",
+    "spur": "Kleines Zimt-Fleckchen am Schuh",
+    "motiv": "War beleidigt wegen der kleinen Portion"
   },
   "domains": {
     "orte": [
@@ -35,6 +39,14 @@
       "16:30–16:45",
       "16:45–17:00"
     ],
+    "zugaenge": [
+      "Durchreiche neben dem Ofen",
+      "Kleiner Service-Aufzug",
+      "Zweitschlüssel am Schlüsselbrett",
+      "Vorhang-Tür zum Festsaal",
+      "Offenes Durchgangsfenster",
+      "Hintertür an der Speisekammer"
+    ],
     "gegenstaende": [
       "Klebriger Silberlöffel",
       "Mehlige Schürze",
@@ -44,6 +56,14 @@
       "Mini-Taschenlampe",
       "Geheime Einkaufsliste"
     ],
+    "spuren": [
+      "Feiner Puderzucker-Abdruck",
+      "Winziger Schoko-Streusel am Ärmel",
+      "Kleines Zimt-Fleckchen am Schuh",
+      "Goldenes Glitzer-Stückchen",
+      "Bunter Streusel in der Tasche",
+      "Zartes Vanille-Aroma am Ärmel"
+    ],
     "motive": [
       "Wollte den Wettbewerb gewinnen",
       "Wollte das Rezept für Mama abschreiben",
@@ -51,6 +71,14 @@
       "Wollte es als Überraschung backen",
       "Wollte eine Wette mit Freunden gewinnen",
       "War furchtbar neugierig auf die Geheimzutat"
+    ],
+    "alibis": [
+      "Kurz ganz allein unterwegs",
+      "Uhrzeit passt nicht ganz zusammen",
+      "Niemand kann es sicher bezeugen",
+      "Vom Portier kurz im Flur gewunken",
+      "Auf einem Gruppen-Selfie im Eck zu sehen",
+      "Währenddessen beim Naschen erwischt (Zeuge)"
     ]
   },
   "players": [
@@ -58,64 +86,228 @@
       "name": "Mia Krümel",
       "role": "Jung-Bäckerin",
       "vibe": "Flink, fröhlich, hat immer Mehl auf der Nasenspitze.",
+      "backstory": "Sie träumt davon, einmal die jüngste Torten-Meisterin des Hotels zu werden, und kennt jeden Ofentrick.",
+      "speakingTip": "Erzähle begeistert von Back-Details und achte auf Zeitangaben!",
       "isCulprit": false,
       "isVictim": false,
       "secret": "Du hast aus Versehen Zimt statt Kakao in deine Tasse gestreut.",
+      "victimRelation": {
+        "label": "Großer Back-Traum",
+        "intensity": 3,
+        "detail": "Chef-Konditor Meister Praliné wollte dir die Geheimzutat erst nächstes Jahr verraten — dabei möchtest du sie doch so gern schon heute ausprobieren!",
+        "targetName": "Chef-Konditor Meister Praliné"
+      },
+      "relationships": [
+        {
+          "otherIdx": 1,
+          "otherName": "Noah Keks",
+          "otherRole": "Schatzmeister der Küche",
+          "intensity": 3,
+          "label": "Team-Rivalen",
+          "text": "Du weißt genau, dass Noah Keks auf eine Revanche aus ist — also teilst du deine besten Ideen nicht sofort.",
+          "prompt": "Frage Noah Keks, welchen tollen Plan er/sie heute vorbereitet hat.",
+          "isVictimTarget": false
+        },
+        {
+          "otherIdx": 2,
+          "otherName": "Benno Nuss",
+          "otherRole": "Zauberkünstler",
+          "intensity": 2,
+          "label": "Gute Beobachtung",
+          "text": "Dir ist aufgefallen, dass Benno Nuss alle Gegenstände im Raum super genau gezählt hat.",
+          "prompt": "Frage Benno Nuss, welches Detail ihm/ihr heute als Erstes aufgefallen ist.",
+          "isVictimTarget": false
+        },
+        {
+          "otherIdx": 4,
+          "otherName": "Tessa Kirsche",
+          "otherRole": "Spurensucherin",
+          "intensity": 1,
+          "label": "Schlaue Frage",
+          "text": "Du hast das Gefühl, dass Tessa Kirsche eine super Beobachtung macht, wenn man nur richtig nachfragt.",
+          "prompt": "Frage Tessa Kirsche, welcher Grund oder welches Motiv ihn/sie am meisten wundert.",
+          "isVictimTarget": false
+        },
+        {
+          "otherIdx": 3,
+          "otherName": "Sofie Vanille",
+          "otherRole": "Sängerin der Gala",
+          "intensity": 1,
+          "label": "Schlaue Frage",
+          "text": "Du hast das Gefühl, dass Sofie Vanille eine super Beobachtung macht, wenn man nur richtig nachfragt.",
+          "prompt": "Frage Sofie Vanille, welcher Grund oder welches Motiv ihn/sie am meisten wundert.",
+          "isVictimTarget": false
+        }
+      ],
       "ownFacts": {
-        "ort": "Backstube",
-        "zeit": "16:00–16:15",
-        "geg": "Mehlige Schürze",
-        "motiv": "War furchtbar neugierig auf die Geheimzutat"
+        "aufenthalt": "Dach-Terrasse",
+        "zeitluecke": "16:45–17:00",
+        "zugang": "Durchreiche neben dem Ofen",
+        "gegenstand": "Goldene Büroklammer",
+        "spur": "Kleines Zimt-Fleckchen am Schuh",
+        "motiv": "War furchtbar neugierig auf die Geheimzutat",
+        "alibi": "Auf einem Gruppen-Selfie im Eck zu sehen"
+      },
+      "phasePlan": {
+        "onboarding": {
+          "suggestedMinutes": 15,
+          "headline": "Ankommen, Rolle spüren & erste Kontakte knüpfen",
+          "goals": [
+            "Stelle dich kurz der Runde als Mia Krümel (Jung-Bäckerin) vor — ohne dein Geheimnis oder deinen Status zu verraten.",
+            "Lies deine persönliche Hintergrundgeschichte und deinen Spieltipp aufmerksam durch.",
+            "Merke dir dein Verhältnis zum Gastgeber (Großer Back-Traum), ohne es sofort komplett preiszugeben."
+          ],
+          "conversationPrompt": "„Ich bin hier, weil…“ — Erfinde einen kurzen, passenden Grund für deine Anwesenheit und frage Noah Keks, was er/sie sich vom Abend erwartet.",
+          "culpritTip": null
+        },
+        "vor_der_tat": {
+          "suggestedMinutes": 20,
+          "headline": "Spannungen aufbauen & Beziehungen ausspielen",
+          "goals": [
+            "Sprich Noah Keks gezielt auf eure Verbindung („Team-Rivalen“) an.",
+            "Prüfe im Gespräch mit Benno Nuss, ob er/sie dir gegenüber ehrlich wirkt.",
+            "Bewahre dein persönliches Geheimnis — streue aber ruhig eine kleine Andeutung, um das Rollenspiel anzuheizen!"
+          ],
+          "conversationPrompt": "Frage Noah Keks, welchen tollen Plan er/sie heute vorbereitet hat.",
+          "culpritTip": null
+        },
+        "tat": {
+          "suggestedMinutes": 15,
+          "headline": "Den Schock verdauen & erste Reaktionen prüfen",
+          "goals": [
+            "Lies den Tatort-Bericht aufmerksam durch — bisher ist nur der Ort („Backstube“) sicher.",
+            "Schau dir jetzt deine 7 persönlichen Fakten unten auf deiner Karte an (Aufenthalt, Zeitlücke, Zugang, Gegenstand, Spur, Motiv, Alibi).",
+            "Teile der Runde eine erste ehrliche Einschätzung mit, wen du noch für verdächtig hältst — alle bleiben vorerst im Spiel!"
+          ],
+          "conversationPrompt": "Frage Noah Keks spontan: „Wo warst du eigentlich kurz vor dem Vorfall — und hat dich dort jemand gesehen?“",
+          "culpritTip": null
+        },
+        "runde_1": {
+          "suggestedMinutes": 30,
+          "headline": "Vollständige Bestandsaufnahme (Niemand scheidet aus!)",
+          "goals": [
+            "Lies ALLE deine App-Indizien aus Runde 1 wahrheitsgetreu vor und hake sie danach ab.",
+            "Befrage mindestens zwei Personen (Noah Keks und Benno Nuss) zu ihrem Aufenthalt vor der Tat und ihrem Alibi-Status.",
+            "Halte dein Notizbuch sauber: In Runde 1 bleiben ALLE Verdächtigen im Rennen — eure Notizen werden gleich in Runde 2 entscheidend!"
+          ],
+          "conversationPrompt": "„Bevor wir vorschnell urteilen: Lasst uns einmal kurz für jede Person ihren Aufenthaltsort vor der Tat sammeln!“",
+          "culpritTip": null
+        },
+        "runde_2": {
+          "suggestedMinutes": 35,
+          "headline": "Forensik abgleichen: Zeitlücke, Zugang & Tatmittel",
+          "goals": [
+            "Lies deine neuen Indizien aus Runde 2 vor und verbinde sie laut mit den Aufenthalts-Infos aus Runde 1!",
+            "Gleiche jede Aussage gegen die drei neuen Tat-Fakten ab: 16:00–16:15 · „Durchreiche neben dem Ofen“ · „Mehlige Schürze“.",
+            "Aktualisiere dein Notizbuch: Wer lässt sich jetzt sicher ausschließen — und welche Personen bleiben deine heißesten Verdächtigen?"
+          ],
+          "conversationPrompt": "„Wer konnte nach unseren Hinweisen aus Runde 1 überhaupt den Zugang ‚Durchreiche neben dem Ofen‘ nutzen?“",
+          "culpritTip": null
+        },
+        "runde_3": {
+          "suggestedMinutes": 35,
+          "headline": "Das Finale Indizien-Duell: Spur & Motiv!",
+          "goals": [
+            "Lies deine entscheidenden Hinweise aus Runde 3 vor und achte auf Verknüpfungen mit Runde 1 und 2.",
+            "Prüfe genau die verbleibenden Finalisten anhand der Spur „Kleines Zimt-Fleckchen am Schuh“ und des Motivs „War beleidigt wegen der kleinen Portion“.",
+            "Nenne vor der geheimen Abstimmung klar deinen Verdacht: Person, Zugang, Spur / Gegenstand und Motiv!"
+          ],
+          "conversationPrompt": "„Wenn wir alle drei Runden zusammenlegen — wer passt wirklich bei allen 5 Tat-Kriterien?“",
+          "culpritTip": null
+        },
+        "finale": {
+          "suggestedMinutes": 20,
+          "headline": "Geheime Abstimmung & große Enthüllung",
+          "goals": [
+            "Prüfe dein Detektiv-Notizbuch ein letztes Mal in Ruhe (Täter*in, Zugang, Spur / Gegenstand, Motiv).",
+            "Gib deine geheime Stimme ab — niemand sieht deinen Tipp vor der Enthüllung.",
+            "Sobald alle abgestimmt haben, erscheint die vollständige Beweiskette mit allen 7 Kategorien und dem Punktestand!"
+          ],
+          "conversationPrompt": "„Letzte Worte vor der Abstimmung: Wer traut sich, seine Theorie laut zusammenzufassen?“",
+          "culpritTip": null
+        }
       },
       "tasks": {
-        "onboarding": "Stelle dich der Runde kurz als Mia Krümel vor und verrate einen lustigen Spleen — aber noch nicht dein Geheimnis!",
-        "vor_der_tat": "Mache Noah Keks ein freundliches Kompliment und merke dir genau, wer nervös wirkt!",
-        "tat": "Schau dir die neuen Tatort-Infos an und überlege, wer von euch im genannten Bereich oder Zeitfenster war.",
-        "runde_1": "Teile deinen neuen Hinweis mit der Runde und frage Benno Nuss, wo er/sie zuerst war!",
-        "runde_2": "Vergleiche deine Spur laut mit den anderen und prüfe, wer gerade besonders verdächtig schmunzelt.",
-        "runde_3": "Jetzt zählt alles! Teile deinen letzten Hinweis und sage laut, welche 2 Personen du am verdächtigsten findest.",
-        "finale": "Gib deinen geheimen Tipp ab und diskutiere mit, bevor die Auflösung startet."
+        "onboarding": "Stelle dich kurz der Runde als Mia Krümel (Jung-Bäckerin) vor — ohne dein Geheimnis oder deinen Status zu verraten.",
+        "vor_der_tat": "Sprich Noah Keks gezielt auf eure Verbindung („Team-Rivalen“) an.",
+        "tat": "Lies den Tatort-Bericht aufmerksam durch — bisher ist nur der Ort („Backstube“) sicher.",
+        "runde_1": "Lies ALLE deine App-Indizien aus Runde 1 wahrheitsgetreu vor und hake sie danach ab.",
+        "runde_2": "Lies deine neuen Indizien aus Runde 2 vor und verbinde sie laut mit den Aufenthalts-Infos aus Runde 1!",
+        "runde_3": "Lies deine entscheidenden Hinweise aus Runde 3 vor und achte auf Verknüpfungen mit Runde 1 und 2.",
+        "finale": "Prüfe dein Detektiv-Notizbuch ein letztes Mal in Ruhe (Täter*in, Zugang, Spur / Gegenstand, Motiv)."
       },
       "clues": {
         "1": [
           {
-            "id": "C2",
+            "id": "C4",
             "core": false,
-            "text": "Sofie Vanille war sicher im/auf dem Bereich „Backstube“.",
+            "text": "Zeugen-Aussage: Benno Nuss hielt sich kurz vor dem Vorfall eindeutig im Bereich „Wintergarten“ auf.",
             "logic": {
               "type": "PERSON_EQ",
-              "attr": "ort",
-              "pName": "Sofie Vanille",
-              "val": "Backstube"
+              "attr": "aufenthalt",
+              "pName": "Benno Nuss",
+              "val": "Wintergarten"
+            }
+          },
+          {
+            "id": "C9",
+            "core": false,
+            "text": "Zeugen-Aussage: Noah Keks hielt sich kurz vor dem Vorfall eindeutig im Bereich „Lobby-Lounge“ auf.",
+            "logic": {
+              "type": "PERSON_EQ",
+              "attr": "aufenthalt",
+              "pName": "Noah Keks",
+              "val": "Lobby-Lounge"
             }
           }
         ],
         "2": [
           {
-            "id": "C7",
-            "core": true,
-            "text": "Tessa Kirsche hatte NICHT „Klebriger Silberlöffel“ dabei.",
+            "id": "C15",
+            "core": false,
+            "text": "Benno Nuss wurde entweder in „Lobby-Lounge“ oder in „Wintergarten“ gesehen.",
             "logic": {
-              "type": "PERSON_NEQ",
-              "attr": "geg",
-              "pName": "Tessa Kirsche",
-              "val": "Klebriger Silberlöffel"
+              "type": "PERSON_IN_PAIR",
+              "attr": "aufenthalt",
+              "pName": "Benno Nuss",
+              "v1": "Lobby-Lounge",
+              "v2": "Wintergarten"
+            }
+          },
+          {
+            "id": "C20",
+            "core": false,
+            "text": "Mia Krümel und Benno Nuss hatten unterschiedliche Gegenstände dabei.",
+            "logic": {
+              "type": "DIFF_ATTR",
+              "attr": "gegenstand",
+              "p1Name": "Mia Krümel",
+              "p2Name": "Benno Nuss"
             }
           }
         ],
         "3": [
           {
-            "id": "C11",
-            "core": false,
-            "text": "Mindestens eine/r von Sofie Vanille oder Benno Nuss hatte das Motiv „Wollte das Rezept für Mama abschreiben“.",
+            "id": "C24",
+            "core": true,
+            "text": "Spuren-Regel: Niemand, der/die den Alibi-Status „Währenddessen beim Naschen erwischt (Zeuge)“ hatte, hatte gleichzeitig die Spur „Kleines Zimt-Fleckchen am Schuh“.",
             "logic": {
-              "type": "AT_LEAST_ONE_EQ",
-              "attr": "motiv",
-              "pNames": [
-                "Sofie Vanille",
-                "Benno Nuss"
-              ],
-              "val": "Wollte das Rezept für Mama abschreiben"
+              "type": "CROSS_EQ_IMPLIES_NEQ",
+              "attrA": "alibi",
+              "valA": "Währenddessen beim Naschen erwischt (Zeuge)",
+              "attrB": "spur",
+              "valB": "Kleines Zimt-Fleckchen am Schuh"
+            }
+          },
+          {
+            "id": "C29",
+            "core": false,
+            "text": "An Noah Keks und Tessa Kirsche zeigten sich unterschiedliche Spuren.",
+            "logic": {
+              "type": "DIFF_ATTR",
+              "attr": "spur",
+              "p1Name": "Noah Keks",
+              "p2Name": "Tessa Kirsche"
             }
           }
         ]
@@ -125,62 +317,218 @@
       "name": "Noah Keks",
       "role": "Schatzmeister der Küche",
       "vibe": "Ordentlich, zählt sogar die Zuckerstreusel.",
+      "backstory": "Er verwaltet die Einkaufslisten und weiß genau, was wirklich in der Speisekammer fehlte.",
+      "speakingTip": "Hake nach, ob Zugangswege und Listen zusammenpassen!",
       "isCulprit": false,
       "isVictim": false,
       "secret": "Du wolltest eigentlich ein Foto mit dem größten Schokobrunnen machen.",
+      "victimRelation": {
+        "label": "Wichtiges Familien-Geschenk",
+        "intensity": 3,
+        "detail": "Du wolltest Chef-Konditor Meister Praliné unbedingt beeindrucken und das perfekte Geburtstagsgeschenk zaubern.",
+        "targetName": "Chef-Konditor Meister Praliné"
+      },
+      "relationships": [
+        {
+          "otherIdx": 0,
+          "otherName": "Mia Krümel",
+          "otherRole": "Jung-Bäckerin",
+          "intensity": 3,
+          "label": "Team-Rivalen",
+          "text": "Letztes Mal hat Mia Krümel knapp vor dir gewonnen. Heute willst du unbedingt beweisen, dass du der bessere Spürnasen-Profi bist!",
+          "prompt": "Sag Mia Krümel mit einem Grinsen, dass du diesmal ganz genau aufpasst!",
+          "isVictimTarget": false
+        },
+        {
+          "otherIdx": 3,
+          "otherName": "Sofie Vanille",
+          "otherRole": "Sängerin der Gala",
+          "intensity": 2,
+          "label": "Lustiges Missverständnis",
+          "text": "Kurz war nicht klar, welcher Zettel zu wem gehört — jetzt schaust du zweimal hin!",
+          "prompt": "Lacht kurz über das Zettel-Chaos und prüft euren ersten Hinweis.",
+          "isVictimTarget": false
+        },
+        {
+          "otherIdx": 2,
+          "otherName": "Benno Nuss",
+          "otherRole": "Zauberkünstler",
+          "intensity": 1,
+          "label": "Schlaue Frage",
+          "text": "Du freust dich darauf, mit Benno Nuss zu tüfteln — jeder hat schließlich ein eigenes Puzzleteil!",
+          "prompt": "Biete Benno Nuss an, nach Runde 1 kurz zusammenzufassen, was sicher ist.",
+          "isVictimTarget": false
+        }
+      ],
       "ownFacts": {
-        "ort": "Wintergarten",
-        "zeit": "16:00–16:15",
-        "geg": "Mehlige Schürze",
-        "motiv": "Wollte das Rezept für Mama abschreiben"
+        "aufenthalt": "Lobby-Lounge",
+        "zeitluecke": "16:30–16:45",
+        "zugang": "Hintertür an der Speisekammer",
+        "gegenstand": "Klebriger Silberlöffel",
+        "spur": "Kleines Zimt-Fleckchen am Schuh",
+        "motiv": "Wollte das Rezept für Mama abschreiben",
+        "alibi": "Auf einem Gruppen-Selfie im Eck zu sehen"
+      },
+      "phasePlan": {
+        "onboarding": {
+          "suggestedMinutes": 15,
+          "headline": "Ankommen, Rolle spüren & erste Kontakte knüpfen",
+          "goals": [
+            "Stelle dich kurz der Runde als Noah Keks (Schatzmeister der Küche) vor — ohne dein Geheimnis oder deinen Status zu verraten.",
+            "Lies deine persönliche Hintergrundgeschichte und deinen Spieltipp aufmerksam durch.",
+            "Merke dir dein Verhältnis zum Gastgeber (Wichtiges Familien-Geschenk), ohne es sofort komplett preiszugeben."
+          ],
+          "conversationPrompt": "„Ich bin hier, weil…“ — Erfinde einen kurzen, passenden Grund für deine Anwesenheit und frage Mia Krümel, was er/sie sich vom Abend erwartet.",
+          "culpritTip": null
+        },
+        "vor_der_tat": {
+          "suggestedMinutes": 20,
+          "headline": "Spannungen aufbauen & Beziehungen ausspielen",
+          "goals": [
+            "Sprich Mia Krümel gezielt auf eure Verbindung („Team-Rivalen“) an.",
+            "Prüfe im Gespräch mit Sofie Vanille, ob er/sie dir gegenüber ehrlich wirkt.",
+            "Bewahre dein persönliches Geheimnis — streue aber ruhig eine kleine Andeutung, um das Rollenspiel anzuheizen!"
+          ],
+          "conversationPrompt": "Sag Mia Krümel mit einem Grinsen, dass du diesmal ganz genau aufpasst!",
+          "culpritTip": null
+        },
+        "tat": {
+          "suggestedMinutes": 15,
+          "headline": "Den Schock verdauen & erste Reaktionen prüfen",
+          "goals": [
+            "Lies den Tatort-Bericht aufmerksam durch — bisher ist nur der Ort („Backstube“) sicher.",
+            "Schau dir jetzt deine 7 persönlichen Fakten unten auf deiner Karte an (Aufenthalt, Zeitlücke, Zugang, Gegenstand, Spur, Motiv, Alibi).",
+            "Teile der Runde eine erste ehrliche Einschätzung mit, wen du noch für verdächtig hältst — alle bleiben vorerst im Spiel!"
+          ],
+          "conversationPrompt": "Frage Mia Krümel spontan: „Wo warst du eigentlich kurz vor dem Vorfall — und hat dich dort jemand gesehen?“",
+          "culpritTip": null
+        },
+        "runde_1": {
+          "suggestedMinutes": 30,
+          "headline": "Vollständige Bestandsaufnahme (Niemand scheidet aus!)",
+          "goals": [
+            "Lies ALLE deine App-Indizien aus Runde 1 wahrheitsgetreu vor und hake sie danach ab.",
+            "Befrage mindestens zwei Personen (Mia Krümel und Sofie Vanille) zu ihrem Aufenthalt vor der Tat und ihrem Alibi-Status.",
+            "Halte dein Notizbuch sauber: In Runde 1 bleiben ALLE Verdächtigen im Rennen — eure Notizen werden gleich in Runde 2 entscheidend!"
+          ],
+          "conversationPrompt": "„Bevor wir vorschnell urteilen: Lasst uns einmal kurz für jede Person ihren Aufenthaltsort vor der Tat sammeln!“",
+          "culpritTip": null
+        },
+        "runde_2": {
+          "suggestedMinutes": 35,
+          "headline": "Forensik abgleichen: Zeitlücke, Zugang & Tatmittel",
+          "goals": [
+            "Lies deine neuen Indizien aus Runde 2 vor und verbinde sie laut mit den Aufenthalts-Infos aus Runde 1!",
+            "Gleiche jede Aussage gegen die drei neuen Tat-Fakten ab: 16:00–16:15 · „Durchreiche neben dem Ofen“ · „Mehlige Schürze“.",
+            "Aktualisiere dein Notizbuch: Wer lässt sich jetzt sicher ausschließen — und welche Personen bleiben deine heißesten Verdächtigen?"
+          ],
+          "conversationPrompt": "„Wer konnte nach unseren Hinweisen aus Runde 1 überhaupt den Zugang ‚Durchreiche neben dem Ofen‘ nutzen?“",
+          "culpritTip": null
+        },
+        "runde_3": {
+          "suggestedMinutes": 35,
+          "headline": "Das Finale Indizien-Duell: Spur & Motiv!",
+          "goals": [
+            "Lies deine entscheidenden Hinweise aus Runde 3 vor und achte auf Verknüpfungen mit Runde 1 und 2.",
+            "Prüfe genau die verbleibenden Finalisten anhand der Spur „Kleines Zimt-Fleckchen am Schuh“ und des Motivs „War beleidigt wegen der kleinen Portion“.",
+            "Nenne vor der geheimen Abstimmung klar deinen Verdacht: Person, Zugang, Spur / Gegenstand und Motiv!"
+          ],
+          "conversationPrompt": "„Wenn wir alle drei Runden zusammenlegen — wer passt wirklich bei allen 5 Tat-Kriterien?“",
+          "culpritTip": null
+        },
+        "finale": {
+          "suggestedMinutes": 20,
+          "headline": "Geheime Abstimmung & große Enthüllung",
+          "goals": [
+            "Prüfe dein Detektiv-Notizbuch ein letztes Mal in Ruhe (Täter*in, Zugang, Spur / Gegenstand, Motiv).",
+            "Gib deine geheime Stimme ab — niemand sieht deinen Tipp vor der Enthüllung.",
+            "Sobald alle abgestimmt haben, erscheint die vollständige Beweiskette mit allen 7 Kategorien und dem Punktestand!"
+          ],
+          "conversationPrompt": "„Letzte Worte vor der Abstimmung: Wer traut sich, seine Theorie laut zusammenzufassen?“",
+          "culpritTip": null
+        }
       },
       "tasks": {
-        "onboarding": "Stelle dich der Runde kurz als Noah Keks vor und verrate einen lustigen Spleen — aber noch nicht dein Geheimnis!",
-        "vor_der_tat": "Suche dir Mia Krümel und frage, was er/sie vor dem großen Fest am liebsten entdecken möchte.",
-        "tat": "Schau dir die neuen Tatort-Infos an und überlege, wer von euch im genannten Bereich oder Zeitfenster war.",
-        "runde_1": "Teile deinen neuen Hinweis mit der Runde und frage Benno Nuss, wo er/sie zuerst war!",
-        "runde_2": "Vergleiche deine Spur laut mit den anderen und prüfe, wer gerade besonders verdächtig schmunzelt.",
-        "runde_3": "Jetzt zählt alles! Teile deinen letzten Hinweis und sage laut, welche 2 Personen du am verdächtigsten findest.",
-        "finale": "Gib deinen geheimen Tipp ab und diskutiere mit, bevor die Auflösung startet."
+        "onboarding": "Stelle dich kurz der Runde als Noah Keks (Schatzmeister der Küche) vor — ohne dein Geheimnis oder deinen Status zu verraten.",
+        "vor_der_tat": "Sprich Mia Krümel gezielt auf eure Verbindung („Team-Rivalen“) an.",
+        "tat": "Lies den Tatort-Bericht aufmerksam durch — bisher ist nur der Ort („Backstube“) sicher.",
+        "runde_1": "Lies ALLE deine App-Indizien aus Runde 1 wahrheitsgetreu vor und hake sie danach ab.",
+        "runde_2": "Lies deine neuen Indizien aus Runde 2 vor und verbinde sie laut mit den Aufenthalts-Infos aus Runde 1!",
+        "runde_3": "Lies deine entscheidenden Hinweise aus Runde 3 vor und achte auf Verknüpfungen mit Runde 1 und 2.",
+        "finale": "Prüfe dein Detektiv-Notizbuch ein letztes Mal in Ruhe (Täter*in, Zugang, Spur / Gegenstand, Motiv)."
       },
       "clues": {
         "1": [
           {
-            "id": "C3",
+            "id": "C5",
             "core": false,
-            "text": "Mia Krümel und Sofie Vanille waren zur selben Zeit am selben Ort.",
+            "text": "Alibi-Check: Für Noah Keks gilt sicher: „Auf einem Gruppen-Selfie im Eck zu sehen“.",
             "logic": {
-              "type": "SAME_ATTR",
-              "attr": "ort",
-              "p1Name": "Mia Krümel",
-              "p2Name": "Sofie Vanille"
+              "type": "PERSON_EQ",
+              "attr": "alibi",
+              "pName": "Noah Keks",
+              "val": "Auf einem Gruppen-Selfie im Eck zu sehen"
+            }
+          },
+          {
+            "id": "C10",
+            "core": false,
+            "text": "Alibi-Check: Für Mia Krümel gilt sicher: „Auf einem Gruppen-Selfie im Eck zu sehen“.",
+            "logic": {
+              "type": "PERSON_EQ",
+              "attr": "alibi",
+              "pName": "Mia Krümel",
+              "val": "Auf einem Gruppen-Selfie im Eck zu sehen"
             }
           }
         ],
         "2": [
           {
-            "id": "C9",
-            "core": true,
-            "text": "Mia Krümel hatte NICHT „Klebriger Silberlöffel“ dabei.",
+            "id": "C14",
+            "core": false,
+            "text": "Sofie Vanille hatte NICHT den Zugang „Hintertür an der Speisekammer“.",
             "logic": {
               "type": "PERSON_NEQ",
-              "attr": "geg",
-              "pName": "Mia Krümel",
-              "val": "Klebriger Silberlöffel"
+              "attr": "zugang",
+              "pName": "Sofie Vanille",
+              "val": "Hintertür an der Speisekammer"
+            }
+          },
+          {
+            "id": "C19",
+            "core": false,
+            "text": "Benno Nuss nutzte entweder „Zweitschlüssel am Schlüsselbrett“ oder „Durchreiche neben dem Ofen“.",
+            "logic": {
+              "type": "PERSON_IN_PAIR",
+              "attr": "zugang",
+              "pName": "Benno Nuss",
+              "v1": "Zweitschlüssel am Schlüsselbrett",
+              "v2": "Durchreiche neben dem Ofen"
             }
           }
         ],
         "3": [
           {
-            "id": "C12",
+            "id": "C21",
             "core": false,
-            "text": "Tessa Kirsche hatte entweder das Motiv „Wollte eine Wette mit Freunden gewinnen“ oder „Wollte das Rezept für Mama abschreiben“.",
+            "text": "An Benno Nuss und Sofie Vanille zeigten sich unterschiedliche Spuren.",
+            "logic": {
+              "type": "DIFF_ATTR",
+              "attr": "spur",
+              "p1Name": "Benno Nuss",
+              "p2Name": "Sofie Vanille"
+            }
+          },
+          {
+            "id": "C26",
+            "core": false,
+            "text": "An Tessa Kirsche zeigte sich entweder „Feiner Puderzucker-Abdruck“ oder „Winziger Schoko-Streusel am Ärmel“.",
             "logic": {
               "type": "PERSON_IN_PAIR",
-              "attr": "motiv",
+              "attr": "spur",
               "pName": "Tessa Kirsche",
-              "v1": "Wollte eine Wette mit Freunden gewinnen",
-              "v2": "Wollte das Rezept für Mama abschreiben"
+              "v1": "Feiner Puderzucker-Abdruck",
+              "v2": "Winziger Schoko-Streusel am Ärmel"
             }
           }
         ]
@@ -190,64 +538,233 @@
       "name": "Benno Nuss",
       "role": "Zauberkünstler",
       "vibe": "Clever, kennt jeden Trick und jede Ablenkung.",
+      "backstory": "Für die Pause plant er eine große Zaubershow — deshalb merkt er sofort, wenn jemand geschickt ablenkt.",
+      "speakingTip": "Durchschaue clevere Ausreden, aber lache dabei mit!",
       "isCulprit": true,
       "isVictim": false,
-      "secret": "DU BIST DIEB*IN / SCHLINGEL! Dein wahres Motiv: „Wollte das Rezept für Mama abschreiben“. Du darfst mündlich bluffen, aber KEINE App-Hinweise fälschen!",
+      "secret": "Du hast einen eigenen Geheim-Zettel mit einer lustigen Deko-Idee dabei.",
+      "culpritBriefing": {
+        "headline": "Du weißt von Anfang an: DU hast es gemopst!",
+        "summary": "Du hast heimlich in „Backstube“ zugeschlagen — genau im Fenster 16:00–16:15, über „Durchreiche neben dem Ofen“, mit „Mehlige Schürze“ (Spur: „Kleines Zimt-Fleckchen am Schuh“). Dein Grund: „War beleidigt wegen der kleinen Portion“.",
+        "ruleReminder": "Bleib ganz gelassen! Alle App-Hinweise musst du wahrheitsgetreu vorlesen — aber mündlich darfst du ablenken, ausweichen und deine Cover-Story nutzen!",
+        "coverStory": {
+          "aufenthalt": "Behaupte mündlich, du wärst vor der Tat eher bei „Wintergarten“ gewesen (solange keine App-Karte das Gegenteil nennt).",
+          "zeitluecke": "Lenke die Diskussion auf das Zeitfenster 16:30–16:45 und hinterfrage die Zeitangaben anderer.",
+          "gegenstand": "Spiele „Mehlige Schürze“ herunter oder frage harmlos nach „Schoko-Taschentuch“.",
+          "alibiTip": "Verwickle eine andere Person mit wackligem Alibi in Widersprüche — aber fälsche niemals eine echte App-Karte!"
+        }
+      },
+      "victimRelation": {
+        "label": "Freche Back-Wette",
+        "intensity": 3,
+        "detail": "Chef-Konditor Meister Praliné hat geschmunzelt und gemeint, niemand könne seine Torte nachbacken. Das lässt du nicht auf dir sitzen!",
+        "targetName": "Chef-Konditor Meister Praliné"
+      },
+      "relationships": [
+        {
+          "otherIdx": 0,
+          "otherName": "Mia Krümel",
+          "otherRole": "Jung-Bäckerin",
+          "intensity": 2,
+          "label": "Gute Beobachtung",
+          "text": "Du weißt, dass Mia Krümel ein echtes Adlerauge hat und sich sogar kleine Details merkt.",
+          "prompt": "Teste Mia Krümel mit einer Frage zu den Orten in eurem Fall.",
+          "isVictimTarget": false
+        },
+        {
+          "otherIdx": 4,
+          "otherName": "Tessa Kirsche",
+          "otherRole": "Spurensucherin",
+          "intensity": 2,
+          "label": "Verdächtiges Kichern",
+          "text": "Vorhin hat Tessa Kirsche verdächtig gekichert, als alle kurz wegsahen. Was hatte er/sie bloß vor?",
+          "prompt": "Frage Tessa Kirsche, worüber er/sie vor dem Zwischenfall so geheimnisvoll gegrinst hat!",
+          "isVictimTarget": false
+        },
+        {
+          "otherIdx": 1,
+          "otherName": "Noah Keks",
+          "otherRole": "Schatzmeister der Küche",
+          "intensity": 1,
+          "label": "Schlaue Frage",
+          "text": "Du hast das Gefühl, dass Noah Keks eine super Beobachtung macht, wenn man nur richtig nachfragt.",
+          "prompt": "Frage Noah Keks, welcher Grund oder welches Motiv ihn/sie am meisten wundert.",
+          "isVictimTarget": false
+        }
+      ],
       "ownFacts": {
-        "ort": "Backstube",
-        "zeit": "16:00–16:15",
-        "geg": "Klebriger Silberlöffel",
-        "motiv": "Wollte das Rezept für Mama abschreiben"
+        "aufenthalt": "Wintergarten",
+        "zeitluecke": "16:00–16:15",
+        "zugang": "Durchreiche neben dem Ofen",
+        "gegenstand": "Mehlige Schürze",
+        "spur": "Kleines Zimt-Fleckchen am Schuh",
+        "motiv": "War beleidigt wegen der kleinen Portion",
+        "alibi": "Kurz ganz allein unterwegs"
+      },
+      "phasePlan": {
+        "onboarding": {
+          "suggestedMinutes": 15,
+          "headline": "Ankommen, Rolle spüren & erste Kontakte knüpfen",
+          "goals": [
+            "Stelle dich kurz der Runde als Benno Nuss (Zauberkünstler) vor — ohne dein Geheimnis oder deinen Status zu verraten.",
+            "Lies deine persönliche Hintergrundgeschichte und deinen Spieltipp aufmerksam durch.",
+            "Präge dir deine geheime Cover-Story ein, damit du von der ersten Minute an ruhig und glaubwürdig wirkst."
+          ],
+          "conversationPrompt": "„Ich bin hier, weil…“ — Erfinde einen kurzen, passenden Grund für deine Anwesenheit und frage Mia Krümel, was er/sie sich vom Abend erwartet.",
+          "culpritTip": "Starte entspannt und freundlich! Beobachte, wer heute Abend selbst schon nervös wirkt — das sind später deine besten Ablenkungen."
+        },
+        "vor_der_tat": {
+          "suggestedMinutes": 20,
+          "headline": "Spannungen aufbauen & Beziehungen ausspielen",
+          "goals": [
+            "Sprich Mia Krümel gezielt auf eure Verbindung („Gute Beobachtung“) an.",
+            "Prüfe im Gespräch mit Tessa Kirsche, ob er/sie dir gegenüber ehrlich wirkt.",
+            "Bewahre dein persönliches Geheimnis — streue aber ruhig eine kleine Andeutung, um das Rollenspiel anzuheizen!"
+          ],
+          "conversationPrompt": "Teste Mia Krümel mit einer Frage zu den Orten in eurem Fall.",
+          "culpritTip": "Nutze das Vorspiel, um Vertrauen aufzubauen! Führe ein ganz normales Gespräch mit Mia Krümel, ohne auf deine Zeitlücke oder deinen Zugang anzuspielen."
+        },
+        "tat": {
+          "suggestedMinutes": 15,
+          "headline": "Den Schock verdauen & erste Reaktionen prüfen",
+          "goals": [
+            "Lies den Tatort-Bericht aufmerksam durch — bisher ist nur der Ort („Backstube“) sicher.",
+            "Schau dir jetzt deine 7 persönlichen Fakten unten auf deiner Karte an (Aufenthalt, Zeitlücke, Zugang, Gegenstand, Spur, Motiv, Alibi).",
+            "Teile der Runde eine erste ehrliche Einschätzung mit, wen du noch für verdächtig hältst — alle bleiben vorerst im Spiel!"
+          ],
+          "conversationPrompt": "Frage Mia Krümel spontan: „Wo warst du eigentlich kurz vor dem Vorfall — und hat dich dort jemand gesehen?“",
+          "culpritTip": "Reagiere glaubwürdig überrascht! Betone, dass der Ort „Backstube“ allein noch niemanden überführt."
+        },
+        "runde_1": {
+          "suggestedMinutes": 30,
+          "headline": "Vollständige Bestandsaufnahme (Niemand scheidet aus!)",
+          "goals": [
+            "Lies ALLE deine App-Indizien aus Runde 1 wahrheitsgetreu vor und hake sie danach ab.",
+            "Befrage mindestens zwei Personen (Mia Krümel und Tessa Kirsche) zu ihrem Aufenthalt vor der Tat und ihrem Alibi-Status.",
+            "Halte dein Notizbuch sauber: In Runde 1 bleiben ALLE Verdächtigen im Rennen — eure Notizen werden gleich in Runde 2 entscheidend!"
+          ],
+          "conversationPrompt": "„Bevor wir vorschnell urteilen: Lasst uns einmal kurz für jede Person ihren Aufenthaltsort vor der Tat sammeln!“",
+          "culpritTip": "Stimme der Bestandsaufnahme ruhig zu und stelle selbst kluge Fragen zu den Beziehungen anderer — das lässt dich wie einen engagierten Ermittler wirken."
+        },
+        "runde_2": {
+          "suggestedMinutes": 35,
+          "headline": "Forensik abgleichen: Zeitlücke, Zugang & Tatmittel",
+          "goals": [
+            "Lies deine neuen Indizien aus Runde 2 vor und verbinde sie laut mit den Aufenthalts-Infos aus Runde 1!",
+            "Gleiche jede Aussage gegen die drei neuen Tat-Fakten ab: 16:00–16:15 · „Durchreiche neben dem Ofen“ · „Mehlige Schürze“.",
+            "Aktualisiere dein Notizbuch: Wer lässt sich jetzt sicher ausschließen — und welche Personen bleiben deine heißesten Verdächtigen?"
+          ],
+          "conversationPrompt": "„Wer konnte nach unseren Hinweisen aus Runde 1 überhaupt den Zugang ‚Durchreiche neben dem Ofen‘ nutzen?“",
+          "culpritTip": "Es wird enger! Lenke die Aufmerksamkeit geschickt auf Personen, die auch „Mehlige Schürze“ oder eine wacklige Zeitlücke haben — aber lüge niemals über deine App-Indizien."
+        },
+        "runde_3": {
+          "suggestedMinutes": 35,
+          "headline": "Das Finale Indizien-Duell: Spur & Motiv!",
+          "goals": [
+            "Lies deine entscheidenden Hinweise aus Runde 3 vor und achte auf Verknüpfungen mit Runde 1 und 2.",
+            "Prüfe genau die verbleibenden Finalisten anhand der Spur „Kleines Zimt-Fleckchen am Schuh“ und des Motivs „War beleidigt wegen der kleinen Portion“.",
+            "Nenne vor der geheimen Abstimmung klar deinen Verdacht: Person, Zugang, Spur / Gegenstand und Motiv!"
+          ],
+          "conversationPrompt": "„Wenn wir alle drei Runden zusammenlegen — wer passt wirklich bei allen 5 Tat-Kriterien?“",
+          "culpritTip": "Letzte Chance für ein cooles Bluff-Finale! Verteidige deine Geschichte mit einem Grinsen, bevor alle geheim abstimmen."
+        },
+        "finale": {
+          "suggestedMinutes": 20,
+          "headline": "Geheime Abstimmung & große Enthüllung",
+          "goals": [
+            "Prüfe dein Detektiv-Notizbuch ein letztes Mal in Ruhe (Täter*in, Zugang, Spur / Gegenstand, Motiv).",
+            "Gib deine geheime Stimme ab — niemand sieht deinen Tipp vor der Enthüllung.",
+            "Sobald alle abgestimmt haben, erscheint die vollständige Beweiskette mit allen 7 Kategorien und dem Punktestand!"
+          ],
+          "conversationPrompt": "„Letzte Worte vor der Abstimmung: Wer traut sich, seine Theorie laut zusammenzufassen?“",
+          "culpritTip": "Stimme wie alle anderen geheim ab (am besten für deinen stärksten Konkurrenten) und genieß die Auflösung!"
+        }
       },
       "tasks": {
-        "onboarding": "Stelle dich der Runde kurz als Benno Nuss vor und verrate einen lustigen Spleen — aber noch nicht dein Geheimnis!",
-        "vor_der_tat": "Suche dir Noah Keks und frage, was er/sie vor dem großen Fest am liebsten entdecken möchte.",
-        "tat": "Bleib ganz ruhig! Du bist Dieb*in / Schlingel. Lies alle App-Beweise wahrheitsgemäß vor — aber mündlich darfst du geschickt bluffen!",
-        "runde_1": "Teile deinen neuen Hinweis mit der Runde und frage Tessa Kirsche, wo er/sie zuerst war!",
-        "runde_2": "Vergleiche deine Spur laut mit den anderen und prüfe, wer gerade besonders verdächtig schmunzelt.",
-        "runde_3": "Jetzt zählt alles! Teile deinen letzten Hinweis und sage laut, welche 2 Personen du am verdächtigsten findest.",
-        "finale": "Gib deinen geheimen Tipp ab und diskutiere mit, bevor die Auflösung startet."
+        "onboarding": "Stelle dich kurz der Runde als Benno Nuss (Zauberkünstler) vor — ohne dein Geheimnis oder deinen Status zu verraten.",
+        "vor_der_tat": "Sprich Mia Krümel gezielt auf eure Verbindung („Gute Beobachtung“) an.",
+        "tat": "Lies den Tatort-Bericht aufmerksam durch — bisher ist nur der Ort („Backstube“) sicher.",
+        "runde_1": "Lies ALLE deine App-Indizien aus Runde 1 wahrheitsgetreu vor und hake sie danach ab.",
+        "runde_2": "Lies deine neuen Indizien aus Runde 2 vor und verbinde sie laut mit den Aufenthalts-Infos aus Runde 1!",
+        "runde_3": "Lies deine entscheidenden Hinweise aus Runde 3 vor und achte auf Verknüpfungen mit Runde 1 und 2.",
+        "finale": "Prüfe dein Detektiv-Notizbuch ein letztes Mal in Ruhe (Täter*in, Zugang, Spur / Gegenstand, Motiv)."
       },
       "clues": {
         "1": [
           {
-            "id": "C5",
+            "id": "C1",
             "core": false,
-            "text": "Benno Nuss und Sofie Vanille waren zur selben Zeit am selben Ort.",
+            "text": "Alibi-Check: Für Benno Nuss gilt sicher: „Kurz ganz allein unterwegs“.",
             "logic": {
-              "type": "SAME_ATTR",
-              "attr": "ort",
-              "p1Name": "Benno Nuss",
-              "p2Name": "Sofie Vanille"
+              "type": "PERSON_EQ",
+              "attr": "alibi",
+              "pName": "Benno Nuss",
+              "val": "Kurz ganz allein unterwegs"
+            }
+          },
+          {
+            "id": "C6",
+            "core": false,
+            "text": "Zeugen-Aussage: Mia Krümel hielt sich kurz vor dem Vorfall eindeutig im Bereich „Dach-Terrasse“ auf.",
+            "logic": {
+              "type": "PERSON_EQ",
+              "attr": "aufenthalt",
+              "pName": "Mia Krümel",
+              "val": "Dach-Terrasse"
             }
           }
         ],
         "2": [
           {
-            "id": "C8",
+            "id": "C12",
             "core": false,
-            "text": "Mindestens eine/r von Sofie Vanille oder Benno Nuss hatte das Motiv „Wollte das Rezept für Mama abschreiben“.",
+            "text": "Mia Krümel wurde entweder in „Dach-Terrasse“ oder in „Backstube“ gesehen.",
             "logic": {
-              "type": "AT_LEAST_ONE_EQ",
-              "attr": "motiv",
-              "pNames": [
-                "Sofie Vanille",
-                "Benno Nuss"
-              ],
-              "val": "Wollte das Rezept für Mama abschreiben"
+              "type": "PERSON_IN_PAIR",
+              "attr": "aufenthalt",
+              "pName": "Mia Krümel",
+              "v1": "Dach-Terrasse",
+              "v2": "Backstube"
+            }
+          },
+          {
+            "id": "C17",
+            "core": true,
+            "text": "Mia Krümels unbeobachtete Zeitlücke lag entweder bei 16:30–16:45 oder bei 16:45–17:00.",
+            "logic": {
+              "type": "PERSON_IN_PAIR",
+              "attr": "zeitluecke",
+              "pName": "Mia Krümel",
+              "v1": "16:30–16:45",
+              "v2": "16:45–17:00"
             }
           }
         ],
         "3": [
           {
-            "id": "C13",
+            "id": "C25",
             "core": false,
-            "text": "Noah Keks und Benno Nuss waren garantiert an verschiedenen Orten.",
+            "text": "Zu Sofie Vanilles Alibi passt entweder „Kurz ganz allein unterwegs“ oder „Währenddessen beim Naschen erwischt (Zeuge)“.",
             "logic": {
-              "type": "DIFF_ATTR",
-              "attr": "ort",
-              "p1Name": "Noah Keks",
-              "p2Name": "Benno Nuss"
+              "type": "PERSON_IN_PAIR",
+              "attr": "alibi",
+              "pName": "Sofie Vanille",
+              "v1": "Kurz ganz allein unterwegs",
+              "v2": "Währenddessen beim Naschen erwischt (Zeuge)"
+            }
+          },
+          {
+            "id": "C30",
+            "core": false,
+            "text": "Mindestens eine/r von Sofie Vanille oder Mia Krümel trug die Spur „Kleines Zimt-Fleckchen am Schuh“.",
+            "logic": {
+              "type": "AT_LEAST_ONE_EQ",
+              "attr": "spur",
+              "pNames": [
+                "Sofie Vanille",
+                "Mia Krümel"
+              ],
+              "val": "Kleines Zimt-Fleckchen am Schuh"
             }
           }
         ]
@@ -257,61 +774,217 @@
       "name": "Sofie Vanille",
       "role": "Sängerin der Gala",
       "vibe": "Mutig, lautstark, hört sogar das kleinste Rascheln.",
+      "backstory": "Vor ihrem großen Auftritt hat sie kurz geprobt — und hörte dabei ein merkwürdiges Quietschen im Flur.",
+      "speakingTip": "Frage nach Geräuschen, Keksdosen und seltsamen Minuten!",
       "isCulprit": false,
       "isVictim": false,
       "secret": "Du hast vor dem Essen schon zwei Marzipan-Sterne probiert.",
+      "victimRelation": {
+        "label": "Verlorener Platz in der Jury",
+        "intensity": 3,
+        "detail": "Du dachtest, du darfst bei Chef-Konditor Meister Praliné zuerst kosten, aber jemand anderes kam vor dir dran.",
+        "targetName": "Chef-Konditor Meister Praliné"
+      },
+      "relationships": [
+        {
+          "otherIdx": 4,
+          "otherName": "Tessa Kirsche",
+          "otherRole": "Spurensucherin",
+          "intensity": 3,
+          "label": "Geheime Wette",
+          "text": "Du und Tessa Kirsche habt vor dem Fest eine geheime Wette abgeschlossen, wer heute zuerst das Rätsel knackt!",
+          "prompt": "Zwinkere Tessa Kirsche zu und frage, ob eure geheime Wette noch steht!",
+          "isVictimTarget": false
+        },
+        {
+          "otherIdx": 1,
+          "otherName": "Noah Keks",
+          "otherRole": "Schatzmeister der Küche",
+          "intensity": 2,
+          "label": "Lustiges Missverständnis",
+          "text": "Vorhin habt ihr fast eure Notizzettel vertauscht! Du bist froh, dass du deinen noch rechtzeitig gerettet hast.",
+          "prompt": "Frag Noah Keks, ob bei seinen/ihren Notizen alles richtig angekommen ist.",
+          "isVictimTarget": false
+        },
+        {
+          "otherIdx": 0,
+          "otherName": "Mia Krümel",
+          "otherRole": "Jung-Bäckerin",
+          "intensity": 1,
+          "label": "Schlaue Frage",
+          "text": "Du freust dich darauf, mit Mia Krümel zu tüfteln — jeder hat schließlich ein eigenes Puzzleteil!",
+          "prompt": "Biete Mia Krümel an, nach Runde 1 kurz zusammenzufassen, was sicher ist.",
+          "isVictimTarget": false
+        }
+      ],
       "ownFacts": {
-        "ort": "Backstube",
-        "zeit": "16:00–16:15",
-        "geg": "Klebriger Silberlöffel",
-        "motiv": "War furchtbar neugierig auf die Geheimzutat"
+        "aufenthalt": "Backstube",
+        "zeitluecke": "16:00–16:15",
+        "zugang": "Durchreiche neben dem Ofen",
+        "gegenstand": "Schoko-Taschentuch",
+        "spur": "Zartes Vanille-Aroma am Ärmel",
+        "motiv": "War furchtbar neugierig auf die Geheimzutat",
+        "alibi": "Währenddessen beim Naschen erwischt (Zeuge)"
+      },
+      "phasePlan": {
+        "onboarding": {
+          "suggestedMinutes": 15,
+          "headline": "Ankommen, Rolle spüren & erste Kontakte knüpfen",
+          "goals": [
+            "Stelle dich kurz der Runde als Sofie Vanille (Sängerin der Gala) vor — ohne dein Geheimnis oder deinen Status zu verraten.",
+            "Lies deine persönliche Hintergrundgeschichte und deinen Spieltipp aufmerksam durch.",
+            "Merke dir dein Verhältnis zum Gastgeber (Verlorener Platz in der Jury), ohne es sofort komplett preiszugeben."
+          ],
+          "conversationPrompt": "„Ich bin hier, weil…“ — Erfinde einen kurzen, passenden Grund für deine Anwesenheit und frage Tessa Kirsche, was er/sie sich vom Abend erwartet.",
+          "culpritTip": null
+        },
+        "vor_der_tat": {
+          "suggestedMinutes": 20,
+          "headline": "Spannungen aufbauen & Beziehungen ausspielen",
+          "goals": [
+            "Sprich Tessa Kirsche gezielt auf eure Verbindung („Geheime Wette“) an.",
+            "Prüfe im Gespräch mit Noah Keks, ob er/sie dir gegenüber ehrlich wirkt.",
+            "Bewahre dein persönliches Geheimnis — streue aber ruhig eine kleine Andeutung, um das Rollenspiel anzuheizen!"
+          ],
+          "conversationPrompt": "Zwinkere Tessa Kirsche zu und frage, ob eure geheime Wette noch steht!",
+          "culpritTip": null
+        },
+        "tat": {
+          "suggestedMinutes": 15,
+          "headline": "Den Schock verdauen & erste Reaktionen prüfen",
+          "goals": [
+            "Lies den Tatort-Bericht aufmerksam durch — bisher ist nur der Ort („Backstube“) sicher.",
+            "Schau dir jetzt deine 7 persönlichen Fakten unten auf deiner Karte an (Aufenthalt, Zeitlücke, Zugang, Gegenstand, Spur, Motiv, Alibi).",
+            "Teile der Runde eine erste ehrliche Einschätzung mit, wen du noch für verdächtig hältst — alle bleiben vorerst im Spiel!"
+          ],
+          "conversationPrompt": "Frage Tessa Kirsche spontan: „Wo warst du eigentlich kurz vor dem Vorfall — und hat dich dort jemand gesehen?“",
+          "culpritTip": null
+        },
+        "runde_1": {
+          "suggestedMinutes": 30,
+          "headline": "Vollständige Bestandsaufnahme (Niemand scheidet aus!)",
+          "goals": [
+            "Lies ALLE deine App-Indizien aus Runde 1 wahrheitsgetreu vor und hake sie danach ab.",
+            "Befrage mindestens zwei Personen (Tessa Kirsche und Noah Keks) zu ihrem Aufenthalt vor der Tat und ihrem Alibi-Status.",
+            "Halte dein Notizbuch sauber: In Runde 1 bleiben ALLE Verdächtigen im Rennen — eure Notizen werden gleich in Runde 2 entscheidend!"
+          ],
+          "conversationPrompt": "„Bevor wir vorschnell urteilen: Lasst uns einmal kurz für jede Person ihren Aufenthaltsort vor der Tat sammeln!“",
+          "culpritTip": null
+        },
+        "runde_2": {
+          "suggestedMinutes": 35,
+          "headline": "Forensik abgleichen: Zeitlücke, Zugang & Tatmittel",
+          "goals": [
+            "Lies deine neuen Indizien aus Runde 2 vor und verbinde sie laut mit den Aufenthalts-Infos aus Runde 1!",
+            "Gleiche jede Aussage gegen die drei neuen Tat-Fakten ab: 16:00–16:15 · „Durchreiche neben dem Ofen“ · „Mehlige Schürze“.",
+            "Aktualisiere dein Notizbuch: Wer lässt sich jetzt sicher ausschließen — und welche Personen bleiben deine heißesten Verdächtigen?"
+          ],
+          "conversationPrompt": "„Wer konnte nach unseren Hinweisen aus Runde 1 überhaupt den Zugang ‚Durchreiche neben dem Ofen‘ nutzen?“",
+          "culpritTip": null
+        },
+        "runde_3": {
+          "suggestedMinutes": 35,
+          "headline": "Das Finale Indizien-Duell: Spur & Motiv!",
+          "goals": [
+            "Lies deine entscheidenden Hinweise aus Runde 3 vor und achte auf Verknüpfungen mit Runde 1 und 2.",
+            "Prüfe genau die verbleibenden Finalisten anhand der Spur „Kleines Zimt-Fleckchen am Schuh“ und des Motivs „War beleidigt wegen der kleinen Portion“.",
+            "Nenne vor der geheimen Abstimmung klar deinen Verdacht: Person, Zugang, Spur / Gegenstand und Motiv!"
+          ],
+          "conversationPrompt": "„Wenn wir alle drei Runden zusammenlegen — wer passt wirklich bei allen 5 Tat-Kriterien?“",
+          "culpritTip": null
+        },
+        "finale": {
+          "suggestedMinutes": 20,
+          "headline": "Geheime Abstimmung & große Enthüllung",
+          "goals": [
+            "Prüfe dein Detektiv-Notizbuch ein letztes Mal in Ruhe (Täter*in, Zugang, Spur / Gegenstand, Motiv).",
+            "Gib deine geheime Stimme ab — niemand sieht deinen Tipp vor der Enthüllung.",
+            "Sobald alle abgestimmt haben, erscheint die vollständige Beweiskette mit allen 7 Kategorien und dem Punktestand!"
+          ],
+          "conversationPrompt": "„Letzte Worte vor der Abstimmung: Wer traut sich, seine Theorie laut zusammenzufassen?“",
+          "culpritTip": null
+        }
       },
       "tasks": {
-        "onboarding": "Stelle dich der Runde kurz als Sofie Vanille vor und verrate einen lustigen Spleen — aber noch nicht dein Geheimnis!",
-        "vor_der_tat": "Erzähle der Runde von einem kleinen Missgeschick, das dir heute schon passiert ist — ohne dein Geheimnis zu verraten.",
-        "tat": "Schau dir die neuen Tatort-Infos an und überlege, wer von euch im genannten Bereich oder Zeitfenster war.",
-        "runde_1": "Teile deinen neuen Hinweis mit der Runde und frage Mia Krümel, wo er/sie zuerst war!",
-        "runde_2": "Vergleiche deine Spur laut mit den anderen und prüfe, wer gerade besonders verdächtig schmunzelt.",
-        "runde_3": "Jetzt zählt alles! Teile deinen letzten Hinweis und sage laut, welche 2 Personen du am verdächtigsten findest.",
-        "finale": "Gib deinen geheimen Tipp ab und diskutiere mit, bevor die Auflösung startet."
+        "onboarding": "Stelle dich kurz der Runde als Sofie Vanille (Sängerin der Gala) vor — ohne dein Geheimnis oder deinen Status zu verraten.",
+        "vor_der_tat": "Sprich Tessa Kirsche gezielt auf eure Verbindung („Geheime Wette“) an.",
+        "tat": "Lies den Tatort-Bericht aufmerksam durch — bisher ist nur der Ort („Backstube“) sicher.",
+        "runde_1": "Lies ALLE deine App-Indizien aus Runde 1 wahrheitsgetreu vor und hake sie danach ab.",
+        "runde_2": "Lies deine neuen Indizien aus Runde 2 vor und verbinde sie laut mit den Aufenthalts-Infos aus Runde 1!",
+        "runde_3": "Lies deine entscheidenden Hinweise aus Runde 3 vor und achte auf Verknüpfungen mit Runde 1 und 2.",
+        "finale": "Prüfe dein Detektiv-Notizbuch ein letztes Mal in Ruhe (Täter*in, Zugang, Spur / Gegenstand, Motiv)."
       },
       "clues": {
         "1": [
           {
-            "id": "C4",
+            "id": "C2",
             "core": true,
-            "text": "Noah Keks war sicher im/auf dem Bereich „Wintergarten“.",
+            "text": "Alibi-Check: Für Sofie Vanille gilt sicher: „Währenddessen beim Naschen erwischt (Zeuge)“.",
             "logic": {
               "type": "PERSON_EQ",
-              "attr": "ort",
-              "pName": "Noah Keks",
-              "val": "Wintergarten"
+              "attr": "alibi",
+              "pName": "Sofie Vanille",
+              "val": "Währenddessen beim Naschen erwischt (Zeuge)"
+            }
+          },
+          {
+            "id": "C7",
+            "core": false,
+            "text": "Zeugen-Aussage: Sofie Vanille hielt sich kurz vor dem Vorfall eindeutig im Bereich „Backstube“ auf.",
+            "logic": {
+              "type": "PERSON_EQ",
+              "attr": "aufenthalt",
+              "pName": "Sofie Vanille",
+              "val": "Backstube"
             }
           }
         ],
         "2": [
           {
-            "id": "C10",
+            "id": "C13",
             "core": false,
-            "text": "Sofie Vanille hatte eindeutig „Klebriger Silberlöffel“ dabei.",
+            "text": "Sofie Vanille und Noah Keks nutzten unterschiedliche Zugangswege.",
             "logic": {
-              "type": "PERSON_EQ",
-              "attr": "geg",
-              "pName": "Sofie Vanille",
-              "val": "Klebriger Silberlöffel"
+              "type": "DIFF_ATTR",
+              "attr": "zugang",
+              "p1Name": "Sofie Vanille",
+              "p2Name": "Noah Keks"
+            }
+          },
+          {
+            "id": "C18",
+            "core": false,
+            "text": "Tessa Kirsche war vor der Tat NICHT im Bereich „Lobby-Lounge“.",
+            "logic": {
+              "type": "PERSON_NEQ",
+              "attr": "aufenthalt",
+              "pName": "Tessa Kirsche",
+              "val": "Lobby-Lounge"
             }
           }
         ],
         "3": [
           {
-            "id": "C15",
-            "core": true,
-            "text": "Sofie Vanille hatte NICHT das Motiv „Wollte das Rezept für Mama abschreiben“.",
+            "id": "C23",
+            "core": false,
+            "text": "Tessa Kirsche und Noah Keks hatten unterschiedliche Motive.",
             "logic": {
-              "type": "PERSON_NEQ",
+              "type": "DIFF_ATTR",
               "attr": "motiv",
-              "pName": "Sofie Vanille",
-              "val": "Wollte das Rezept für Mama abschreiben"
+              "p1Name": "Tessa Kirsche",
+              "p2Name": "Noah Keks"
+            }
+          },
+          {
+            "id": "C28",
+            "core": false,
+            "text": "An Tessa Kirsche zeigte sich entweder „Bunter Streusel in der Tasche“ oder „Winziger Schoko-Streusel am Ärmel“.",
+            "logic": {
+              "type": "PERSON_IN_PAIR",
+              "attr": "spur",
+              "pName": "Tessa Kirsche",
+              "v1": "Bunter Streusel in der Tasche",
+              "v2": "Winziger Schoko-Streusel am Ärmel"
             }
           }
         ]
@@ -321,64 +994,219 @@
       "name": "Tessa Kirsche",
       "role": "Spurensucherin",
       "vibe": "Scharfsinnig, lässt sich nichts vormachen.",
+      "backstory": "Auf dem Schulhof und im Hotel entgeht ihr kein verlorener Gegenstand und kein widersprüchliches Wort.",
+      "speakingTip": "Fasse nach jeder Runde kurz zusammen, wer noch verdächtig ist!",
       "isCulprit": false,
       "isVictim": false,
       "secret": "Du findest Rosinen im Kuchen schrecklich, hast aber nichts gesagt.",
+      "victimRelation": {
+        "label": "Schnupper-Reporter",
+        "intensity": 1,
+        "detail": "Du möchtest nur eine tolle Geschichte über Chef-Konditor Meister Pralinés berühmte Gold-Torte hören.",
+        "targetName": "Chef-Konditor Meister Praliné"
+      },
+      "relationships": [
+        {
+          "otherIdx": 3,
+          "otherName": "Sofie Vanille",
+          "otherRole": "Sängerin der Gala",
+          "intensity": 3,
+          "label": "Geheime Wette",
+          "text": "Du hast mit Sofie Vanille gewettet, dass du schneller als alle anderen den ersten Beweis findest.",
+          "prompt": "Fordere Sofie Vanille freundlich heraus: Wer hat bis jetzt den besseren Riecher?",
+          "isVictimTarget": false
+        },
+        {
+          "otherIdx": 2,
+          "otherName": "Benno Nuss",
+          "otherRole": "Zauberkünstler",
+          "intensity": 2,
+          "label": "Verdächtiges Kichern",
+          "text": "Du hattest vorhin einfach super gute Laune — aber Benno Nuss schaut dich seitdem misstrauisch an.",
+          "prompt": "Erkläre Benno Nuss, warum du einfach gespannt auf das Fest warst.",
+          "isVictimTarget": false
+        },
+        {
+          "otherIdx": 0,
+          "otherName": "Mia Krümel",
+          "otherRole": "Jung-Bäckerin",
+          "intensity": 1,
+          "label": "Schlaue Frage",
+          "text": "Du freust dich darauf, mit Mia Krümel zu tüfteln — jeder hat schließlich ein eigenes Puzzleteil!",
+          "prompt": "Biete Mia Krümel an, nach Runde 1 kurz zusammenzufassen, was sicher ist.",
+          "isVictimTarget": false
+        }
+      ],
       "ownFacts": {
-        "ort": "Backstube",
-        "zeit": "16:00–16:15",
-        "geg": "Quietschende Keksdose",
-        "motiv": "Wollte eine Wette mit Freunden gewinnen"
+        "aufenthalt": "Festsaal",
+        "zeitluecke": "16:45–17:00",
+        "zugang": "Offenes Durchgangsfenster",
+        "gegenstand": "Mehlige Schürze",
+        "spur": "Winziger Schoko-Streusel am Ärmel",
+        "motiv": "War furchtbar neugierig auf die Geheimzutat",
+        "alibi": "Niemand kann es sicher bezeugen"
+      },
+      "phasePlan": {
+        "onboarding": {
+          "suggestedMinutes": 15,
+          "headline": "Ankommen, Rolle spüren & erste Kontakte knüpfen",
+          "goals": [
+            "Stelle dich kurz der Runde als Tessa Kirsche (Spurensucherin) vor — ohne dein Geheimnis oder deinen Status zu verraten.",
+            "Lies deine persönliche Hintergrundgeschichte und deinen Spieltipp aufmerksam durch.",
+            "Merke dir dein Verhältnis zum Gastgeber (Schnupper-Reporter), ohne es sofort komplett preiszugeben."
+          ],
+          "conversationPrompt": "„Ich bin hier, weil…“ — Erfinde einen kurzen, passenden Grund für deine Anwesenheit und frage Sofie Vanille, was er/sie sich vom Abend erwartet.",
+          "culpritTip": null
+        },
+        "vor_der_tat": {
+          "suggestedMinutes": 20,
+          "headline": "Spannungen aufbauen & Beziehungen ausspielen",
+          "goals": [
+            "Sprich Sofie Vanille gezielt auf eure Verbindung („Geheime Wette“) an.",
+            "Prüfe im Gespräch mit Benno Nuss, ob er/sie dir gegenüber ehrlich wirkt.",
+            "Bewahre dein persönliches Geheimnis — streue aber ruhig eine kleine Andeutung, um das Rollenspiel anzuheizen!"
+          ],
+          "conversationPrompt": "Fordere Sofie Vanille freundlich heraus: Wer hat bis jetzt den besseren Riecher?",
+          "culpritTip": null
+        },
+        "tat": {
+          "suggestedMinutes": 15,
+          "headline": "Den Schock verdauen & erste Reaktionen prüfen",
+          "goals": [
+            "Lies den Tatort-Bericht aufmerksam durch — bisher ist nur der Ort („Backstube“) sicher.",
+            "Schau dir jetzt deine 7 persönlichen Fakten unten auf deiner Karte an (Aufenthalt, Zeitlücke, Zugang, Gegenstand, Spur, Motiv, Alibi).",
+            "Teile der Runde eine erste ehrliche Einschätzung mit, wen du noch für verdächtig hältst — alle bleiben vorerst im Spiel!"
+          ],
+          "conversationPrompt": "Frage Sofie Vanille spontan: „Wo warst du eigentlich kurz vor dem Vorfall — und hat dich dort jemand gesehen?“",
+          "culpritTip": null
+        },
+        "runde_1": {
+          "suggestedMinutes": 30,
+          "headline": "Vollständige Bestandsaufnahme (Niemand scheidet aus!)",
+          "goals": [
+            "Lies ALLE deine App-Indizien aus Runde 1 wahrheitsgetreu vor und hake sie danach ab.",
+            "Befrage mindestens zwei Personen (Sofie Vanille und Benno Nuss) zu ihrem Aufenthalt vor der Tat und ihrem Alibi-Status.",
+            "Halte dein Notizbuch sauber: In Runde 1 bleiben ALLE Verdächtigen im Rennen — eure Notizen werden gleich in Runde 2 entscheidend!"
+          ],
+          "conversationPrompt": "„Bevor wir vorschnell urteilen: Lasst uns einmal kurz für jede Person ihren Aufenthaltsort vor der Tat sammeln!“",
+          "culpritTip": null
+        },
+        "runde_2": {
+          "suggestedMinutes": 35,
+          "headline": "Forensik abgleichen: Zeitlücke, Zugang & Tatmittel",
+          "goals": [
+            "Lies deine neuen Indizien aus Runde 2 vor und verbinde sie laut mit den Aufenthalts-Infos aus Runde 1!",
+            "Gleiche jede Aussage gegen die drei neuen Tat-Fakten ab: 16:00–16:15 · „Durchreiche neben dem Ofen“ · „Mehlige Schürze“.",
+            "Aktualisiere dein Notizbuch: Wer lässt sich jetzt sicher ausschließen — und welche Personen bleiben deine heißesten Verdächtigen?"
+          ],
+          "conversationPrompt": "„Wer konnte nach unseren Hinweisen aus Runde 1 überhaupt den Zugang ‚Durchreiche neben dem Ofen‘ nutzen?“",
+          "culpritTip": null
+        },
+        "runde_3": {
+          "suggestedMinutes": 35,
+          "headline": "Das Finale Indizien-Duell: Spur & Motiv!",
+          "goals": [
+            "Lies deine entscheidenden Hinweise aus Runde 3 vor und achte auf Verknüpfungen mit Runde 1 und 2.",
+            "Prüfe genau die verbleibenden Finalisten anhand der Spur „Kleines Zimt-Fleckchen am Schuh“ und des Motivs „War beleidigt wegen der kleinen Portion“.",
+            "Nenne vor der geheimen Abstimmung klar deinen Verdacht: Person, Zugang, Spur / Gegenstand und Motiv!"
+          ],
+          "conversationPrompt": "„Wenn wir alle drei Runden zusammenlegen — wer passt wirklich bei allen 5 Tat-Kriterien?“",
+          "culpritTip": null
+        },
+        "finale": {
+          "suggestedMinutes": 20,
+          "headline": "Geheime Abstimmung & große Enthüllung",
+          "goals": [
+            "Prüfe dein Detektiv-Notizbuch ein letztes Mal in Ruhe (Täter*in, Zugang, Spur / Gegenstand, Motiv).",
+            "Gib deine geheime Stimme ab — niemand sieht deinen Tipp vor der Enthüllung.",
+            "Sobald alle abgestimmt haben, erscheint die vollständige Beweiskette mit allen 7 Kategorien und dem Punktestand!"
+          ],
+          "conversationPrompt": "„Letzte Worte vor der Abstimmung: Wer traut sich, seine Theorie laut zusammenzufassen?“",
+          "culpritTip": null
+        }
       },
       "tasks": {
-        "onboarding": "Stelle dich der Runde kurz als Tessa Kirsche vor und verrate einen lustigen Spleen — aber noch nicht dein Geheimnis!",
-        "vor_der_tat": "Suche dir Mia Krümel und frage, was er/sie vor dem großen Fest am liebsten entdecken möchte.",
-        "tat": "Schau dir die neuen Tatort-Infos an und überlege, wer von euch im genannten Bereich oder Zeitfenster war.",
-        "runde_1": "Teile deinen neuen Hinweis mit der Runde und frage Benno Nuss, wo er/sie zuerst war!",
-        "runde_2": "Vergleiche deine Spur laut mit den anderen und prüfe, wer gerade besonders verdächtig schmunzelt.",
-        "runde_3": "Jetzt zählt alles! Teile deinen letzten Hinweis und sage laut, welche 2 Personen du am verdächtigsten findest.",
-        "finale": "Gib deinen geheimen Tipp ab und diskutiere mit, bevor die Auflösung startet."
+        "onboarding": "Stelle dich kurz der Runde als Tessa Kirsche (Spurensucherin) vor — ohne dein Geheimnis oder deinen Status zu verraten.",
+        "vor_der_tat": "Sprich Sofie Vanille gezielt auf eure Verbindung („Geheime Wette“) an.",
+        "tat": "Lies den Tatort-Bericht aufmerksam durch — bisher ist nur der Ort („Backstube“) sicher.",
+        "runde_1": "Lies ALLE deine App-Indizien aus Runde 1 wahrheitsgetreu vor und hake sie danach ab.",
+        "runde_2": "Lies deine neuen Indizien aus Runde 2 vor und verbinde sie laut mit den Aufenthalts-Infos aus Runde 1!",
+        "runde_3": "Lies deine entscheidenden Hinweise aus Runde 3 vor und achte auf Verknüpfungen mit Runde 1 und 2.",
+        "finale": "Prüfe dein Detektiv-Notizbuch ein letztes Mal in Ruhe (Täter*in, Zugang, Spur / Gegenstand, Motiv)."
       },
       "clues": {
         "1": [
           {
-            "id": "C1",
+            "id": "C3",
             "core": false,
-            "text": "Noah Keks und Benno Nuss waren garantiert an verschiedenen Orten.",
+            "text": "Zeugen-Aussage: Tessa Kirsche hielt sich kurz vor dem Vorfall eindeutig im Bereich „Festsaal“ auf.",
             "logic": {
-              "type": "DIFF_ATTR",
-              "attr": "ort",
-              "p1Name": "Noah Keks",
-              "p2Name": "Benno Nuss"
+              "type": "PERSON_EQ",
+              "attr": "aufenthalt",
+              "pName": "Tessa Kirsche",
+              "val": "Festsaal"
+            }
+          },
+          {
+            "id": "C8",
+            "core": false,
+            "text": "Alibi-Check: Für Tessa Kirsche gilt sicher: „Niemand kann es sicher bezeugen“.",
+            "logic": {
+              "type": "PERSON_EQ",
+              "attr": "alibi",
+              "pName": "Tessa Kirsche",
+              "val": "Niemand kann es sicher bezeugen"
             }
           }
         ],
         "2": [
           {
-            "id": "C6",
-            "core": false,
-            "text": "Mindestens eine/r von Benno Nuss oder Sofie Vanille hatte „Klebriger Silberlöffel“.",
+            "id": "C11",
+            "core": true,
+            "text": "Tessa Kirsche nutzte entweder „Vorhang-Tür zum Festsaal“ oder „Offenes Durchgangsfenster“.",
             "logic": {
-              "type": "AT_LEAST_ONE_EQ",
-              "attr": "geg",
-              "pNames": [
-                "Benno Nuss",
-                "Sofie Vanille"
-              ],
-              "val": "Klebriger Silberlöffel"
+              "type": "PERSON_IN_PAIR",
+              "attr": "zugang",
+              "pName": "Tessa Kirsche",
+              "v1": "Vorhang-Tür zum Festsaal",
+              "v2": "Offenes Durchgangsfenster"
+            }
+          },
+          {
+            "id": "C16",
+            "core": false,
+            "text": "Noah Keks und Sofie Vanille nutzten unterschiedliche Zugangswege.",
+            "logic": {
+              "type": "DIFF_ATTR",
+              "attr": "zugang",
+              "p1Name": "Noah Keks",
+              "p2Name": "Sofie Vanille"
             }
           }
         ],
         "3": [
           {
-            "id": "C14",
-            "core": false,
-            "text": "Mia Krümel und Sofie Vanille waren zur selben Zeit am selben Ort.",
+            "id": "C22",
+            "core": true,
+            "text": "Noah Keks hatte entweder den Grund „Wollte das Rezept für Mama abschreiben“ oder „Wollte den Wettbewerb gewinnen“.",
             "logic": {
-              "type": "SAME_ATTR",
-              "attr": "ort",
-              "p1Name": "Mia Krümel",
-              "p2Name": "Sofie Vanille"
+              "type": "PERSON_IN_PAIR",
+              "attr": "motiv",
+              "pName": "Noah Keks",
+              "v1": "Wollte das Rezept für Mama abschreiben",
+              "v2": "Wollte den Wettbewerb gewinnen"
+            }
+          },
+          {
+            "id": "C27",
+            "core": false,
+            "text": "An Noah Keks zeigte sich entweder „Goldenes Glitzer-Stückchen“ oder „Kleines Zimt-Fleckchen am Schuh“.",
+            "logic": {
+              "type": "PERSON_IN_PAIR",
+              "attr": "spur",
+              "pName": "Noah Keks",
+              "v1": "Goldenes Glitzer-Stückchen",
+              "v2": "Kleines Zimt-Fleckchen am Schuh"
             }
           }
         ]

@@ -5,8 +5,10 @@
   "profile": "erwachsene",
   "title": "Mord im Nachtzug „Nordstern“",
   "subtitle": "Ein abgeriegelter Schlafwagen zwischen Hamburg und Zürich.",
-  "settingSummary": "Zwischen dichten Nebelschwaden rast der Luxus-Nachtzug „Nordstern“ durch die Nacht. Ein einflussreicher Kunstsammler hat fünf bis acht alte Weggefährten eingeladen — doch nicht jeder soll Zürich unbeschadet erreichen.",
+  "settingSummary": "Zwischen dichten Nebelschwaden rast der Luxus-Nachtzug „Nordstern“ durch die Nacht. Ein einflussreicher Kunstsammler hat seine engsten Geschäftspartner und Rivalen eingeladen.\n\nNoch vor dem Hauptgang im Speisewagen ließ er durchblicken, dass er in Zürich unbequeme Wahrheiten veröffentlichen will.",
+  "preCrimeEvent": "Während der Kellner den Aperitif einschenkt, verschwindet der Gastgeber kurz mit einer versiegelten Mappe Richtung Schlafwagen. Zwei Minuten später bremst der Zug scharf ab.",
   "crimeIntro": "Bei der Notbremsung im Tunnel fällt das Abteillicht für zwei Minuten aus. Als die Lampen flackern, steht fest: Der Gastgeber ist tot — und kein Abteil wurde seit dem letzten Halt geöffnet.",
+  "crimeSceneDetail": "Die Notbremse wurde gezielt im Dienstgang betätigt, eine Seitentür stand nur einen Spalt offen, und der Zug fährt erst in einer Stunde wieder ein. Der Täter ist sicher noch im Wagen.",
   "npcVictim": {
     "name": "Konrad von Esche",
     "role": "Sammler & Finanzier",
@@ -26,6 +28,14 @@
     "22:40–23:00",
     "23:00–23:20"
   ],
+  "zugaenge": [
+    "Messing-Zweitschlüssel",
+    "Verbindungstür am Dienstgang",
+    "Gepäck-Durchreiche",
+    "Schmaler Gang hinter der Bar",
+    "Notriegel am Schlafwagen",
+    "Offene Plattform-Tür"
+  ],
   "gegenstaende": [
     "Messing-Abteilschlüssel",
     "Zerbrochenes Monokel",
@@ -35,6 +45,14 @@
     "Antiker Füllfederhalter",
     "Gefaltetes Telegramm"
   ],
+  "spuren": [
+    "Rußstreifen am Ärmel",
+    "Schwarzer Tintenfleck",
+    "Feine Seidenfaser",
+    "Kaffeefleck auf dem Billet",
+    "Metallstaub an den Fingern",
+    "Regentropfen am Mantel"
+  ],
   "motive": [
     "Erpressung mit alten Briefen",
     "Streit um eine gefälschte Skizze",
@@ -42,6 +60,41 @@
     "Geheimer Verrat an die Presse",
     "Unerledigte Schulden",
     "Verhinderung einer Enterbung"
+  ],
+  "alibis": [
+    "Unbestätigtes Solo-Alibi im Abteil",
+    "Widersprüchliche Zeitangabe zur Bremsung",
+    "Kurz allein ohne Zeugen",
+    "Vom Schaffner im Flur kurz erkannt",
+    "Im Speisewagen auf Foto im Hintergrund",
+    "Durch bezahlten Beleg an der Bar teilweise gestützt"
+  ],
+  "victimRelations": [
+    {
+      "label": "Erzwungene Enthüllung",
+      "intensity": 3,
+      "detail": "{VICTIM} drohte, deine geheimen Briefe noch in Zürich der Presse zu übergeben."
+    },
+    {
+      "label": "Geklautes Gutachten",
+      "intensity": 3,
+      "detail": "Eine Skizze, die dich retten sollte, wollte {VICTIM} als Fälschung abstempeln."
+    },
+    {
+      "label": "Hohe Spielschulden",
+      "intensity": 2,
+      "detail": "{VICTIM} erinnerte dich im Speisewagen kühl an eine offene Rückzahlung."
+    },
+    {
+      "label": "Alter Verrat",
+      "intensity": 2,
+      "detail": "Seit einem früheren Geschäft redet ihr nur noch unterkühlt miteinander."
+    },
+    {
+      "label": "Ruhige Distanz",
+      "intensity": 1,
+      "detail": "Du fährst meist auf eigene Faust und kennst {VICTIM} nur flüchtig."
+    }
   ],
   "harmlessSecrets": [
     "Du hast heimlich den Sitzplatz getauscht, um näher am Fenster zu sitzen.",
@@ -57,32 +110,44 @@
     {
       "name": "Dr. Vera Lindemann",
       "role": "Kunsthistorikerin",
-      "vibe": "Scharfsinnig, bestimmt, erkennt jede Fälschung."
+      "vibe": "Scharfsinnig, bestimmt, erkennt jede Fälschung.",
+      "backstory": "Sie sollte die Skizzen in Zürich offiziell prüfen.",
+      "speakingTip": "Prüfe genau, welche Details nicht ins Bild passen."
     },
     {
       "name": "Maximilian Berger",
       "role": "Zugschaffner im VIP-Dienst",
-      "vibe": "Höflich, weiß genau, welche Tür wann klappert."
+      "vibe": "Höflich, weiß genau, welche Tür wann klappert.",
+      "backstory": "Er bedient diese Strecke seit zehn Jahren und kennt jeden Winkel.",
+      "speakingTip": "Frag nach Zugangswegen und Schlüsselkarten."
     },
     {
       "name": "Sonia Keller",
       "role": "Reisejournalistin",
-      "vibe": "Stellt genau die Fragen, die niemand beantworten will."
+      "vibe": "Stellt genau die Fragen, die niemand beantworten will.",
+      "backstory": "Ein anonymer Tipp lockte sie in den Nachtzug.",
+      "speakingTip": "Notiere jede kleine Ausrede und vergleiche sie."
     },
     {
       "name": "Anton Graf von Roth",
       "role": "Ehemaliger Diplomat",
-      "vibe": "Weltgewandt, glatt, redet gern um den heißen Brei."
+      "vibe": "Weltgewandt, glatt, redet gern um den heißen Brei.",
+      "backstory": "Ein altes Dossier könnte seinen guten Ruf ruinieren.",
+      "speakingTip": "Bleib gelassen und stell elegante Gegenfragen."
     },
     {
       "name": "Hannah Busch",
       "role": "Privatsekretärin",
-      "vibe": "Organisiert, still, verpasst kein einziges Detail."
+      "vibe": "Organisiert, still, verpasst kein einziges Detail.",
+      "backstory": "Sie verwaltete Termine, Telegramme und Schlüssel.",
+      "speakingTip": "Liefere scharfe Beobachtungen zum richtigen Moment."
     },
     {
       "name": "David Novak",
       "role": "Antiquitätenhändler",
-      "vibe": "Charmant, aber spürbar unter finanziellem Druck."
+      "vibe": "Charmant, aber spürbar unter finanziellem Druck.",
+      "backstory": "Ein geplatzter Deal in Hamburg setzte ihm schwer zu.",
+      "speakingTip": "Verteidige deine Finanzen, aber behalte den Überblick."
     }
   ]
 }

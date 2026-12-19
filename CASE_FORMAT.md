@@ -104,15 +104,22 @@ Du bringst einen kompletten Fall mit genau 5–12 festen Rollen, konkretem Opfer
 ### Optional: Mathematische Logik-Prüfung (`logic`)
 Wenn **alle** Hinweise zusätzlich ein `logic`-Objekt enthalten, prüft die App beim Import exakt auf Widerspruchsfreiheit, Anti-Spoiler und eindeutige Lösung nach Runde 3. Dabei kannst du direkt Namen & Strings verwenden:
 
+Unterstützte `attr`-Werte (v2, volle 7 Kategorien — alte v1-Aliase `ort`/`zeit`/`geg` werden automatisch akzeptiert):
+`aufenthalt` (Aliase: `ort`), `zeitluecke` (Alias: `zeit`), `zugang`, `gegenstand` (Alias: `geg`), `spur`, `motiv`, `alibi`.
+
 | `logic.type` | Felder |
 | --- | --- |
-| `PERSON_EQ` / `PERSON_NEQ` | `attr` (`ort`/`zeit`/`geg`/`motiv`), `pName`, `val` |
+| `PERSON_EQ` / `PERSON_NEQ` | `attr`, `pName`, `val` |
 | `PERSON_IN_PAIR` / `PERSON_NEQ_PAIR` | `attr`, `pName`, `v1`, `v2` |
 | `SAME_ATTR` / `DIFF_ATTR` | `attr`, `p1Name`, `p2Name` |
 | `GROUP_NEQ` / `AT_LEAST_ONE_EQ` | `attr`, `pNames` (Array ≥ 2), `val` |
 | `CROSS_EQ_IMPLIES_NEQ` | `attrA`, `valA`, `attrB`, `valB` |
 
 Ohne `logic`-Felder wird der Fall als **Freitext-Fall** (`text_only`) mit Strukturprüfung importiert und entsprechend gekennzeichnet.
+
+### v2-Erweiterungen (optional, werden bei älteren v1-JSONs automatisch ergänzt)
+- **Szenario (`mode: "scenario"`):** `preCrimeEvent`, `crimeSceneDetail`, `zugaenge`, `spuren`, `alibis`, `victimRelations` (`[{ label, intensity: 1..3, detail }]`), sowie pro Charakter `backstory` und `speakingTip`.
+- **Fester Fall (`mode: "fixed_case"`):** `crimeFacts` mit `tatort`, `zeitluecke`, `zugang`, `gegenstand`, `spur`, `motiv`; `ownFacts` mit allen 7 Feldern; optional `culpritBriefing`, `victimRelation`, `relationships`, `phasePlan`.
 
 ### Tipp: Export & Beispiele
 - In der App unter **„Externen Fall / Szenario mitbringen“** gibt es fertige Download-Buttons für beide Beispiel-Dateien (auch im Ordner [`examples/`](examples/)).
