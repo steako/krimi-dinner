@@ -30,12 +30,19 @@ Eine kostenlose, statische Web-App für **spielleiterlose Krimi-Dinner (5–12 M
   - Verneinungen werden nach der KI-Antwort automatisch geprüft; fehlerhafte Hinweise fallen auf die exakte Original-Vorlage zurück.
   - Sofort spielbar ganz ohne API Key mit den integrierten deutschen Vorlagen.
 - **Detektiv-Notizbuch:** Lokales Ausschluss-Raster (`Unklar` / `Verdächtig` / `Ausgeschlossen`) und freie Notizen auf jedem Gerät.
+- **Test-Modus (ohne 5 Handys):**
+  - **Allein in 1 Tab:** In der Lobby freie Plätze mit **Test-Bots** füllen (klicken automatisch *Bereit* und stimmen im Finale ab).
+  - **Echtes P2P in mehreren Tabs:** Links mit `?room=CODE&test=1&nick=Test+2` oder Checkbox *Test-Tab-Modus* nutzen `sessionStorage` statt `localStorage` (pro Tab eigenes Token & Notizbuch).
+- **Externes Fall-Format (`krimi-case/v1`, [`docs/case_format.js`](docs/case_format.js)):**
+  - Importiere eigene **Szenario-Vorlagen** (`mode: "scenario"`) oder **feste Fälle** (`mode: "fixed_case"`, optional inkl. exakter Logik-Prüfung) per Datei oder Copy-Paste.
+  - Vollständige Doku in [`CASE_FORMAT.md`](CASE_FORMAT.md) und Beispiele in [`examples/`](examples/); gespielte Fälle lassen sich auf dem Enthüllungs-Screen als JSON exportieren.
 
 ## Projektstruktur
 
-- `docs/` — Produktionsreife Web-App für GitHub Pages (`index.html`, `app.js`, `engine.js`, `scenarios.js`, `storyteller.js`, `sync.js`)
+- `docs/` — Produktionsreife Web-App für GitHub Pages (`index.html`, `app.js`, `engine.js`, `case_format.js`, `scenarios.js`, `storyteller.js`, `sync.js`)
 - `webapp/public/` — Identische Kopie für den optionalen Node/Express-Server
-- `test_krimi_engine.js` — Automatisierte Node.js-Testsuite (96 Fälle von 5–12 Spielern, Anti-Spoiler-Netzwerkfilter, Ready-Gate, Gemini-Payload-Tests)
+- `CASE_FORMAT.md` & `examples/` — Format-Spezifikation und fertige JSON-Beispiele (`krimi-case/v1`)
+- `test_krimi_engine.js` — Automatisierte Node.js-Testsuite (15 Tests: 96 Fälle von 5–12 Spielern, Anti-Spoiler, Ready-Gate, Test-Bots, Externes Fall-Format, Gemini-Payloads)
 - `generator.py`, `main.py`, `storyteller.py` — Ursprüngliches Python-Logikrätsel (Referenz aus der Kopie)
 
 ## Tests ausführen
@@ -44,4 +51,4 @@ Eine kostenlose, statische Web-App für **spielleiterlose Krimi-Dinner (5–12 M
 node test_krimi_engine.js
 ```
 
-Alle 96 Kombinationen (`5–12` Spieler × `npc`/`player` × `erwachsene`/`familie` × 3 Seeds) werden in Ø ~1 ms pro Fall auf 100 % Schlüssigkeit geprüft.
+Alle 96 Kombinationen (`5–12` Spieler × `npc`/`player` × `erwachsene`/`familie` × 3 Seeds) werden in Ø ~1–2 ms pro Fall auf 100 % Schlüssigkeit geprüft.

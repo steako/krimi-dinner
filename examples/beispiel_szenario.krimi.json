@@ -1,0 +1,88 @@
+{
+  "format": "krimi-case/v1",
+  "mode": "scenario",
+  "id": "nachtzug_nordstern",
+  "profile": "erwachsene",
+  "title": "Mord im Nachtzug „Nordstern“",
+  "subtitle": "Ein abgeriegelter Schlafwagen zwischen Hamburg und Zürich.",
+  "settingSummary": "Zwischen dichten Nebelschwaden rast der Luxus-Nachtzug „Nordstern“ durch die Nacht. Ein einflussreicher Kunstsammler hat fünf bis acht alte Weggefährten eingeladen — doch nicht jeder soll Zürich unbeschadet erreichen.",
+  "crimeIntro": "Bei der Notbremsung im Tunnel fällt das Abteillicht für zwei Minuten aus. Als die Lampen flackern, steht fest: Der Gastgeber ist tot — und kein Abteil wurde seit dem letzten Halt geöffnet.",
+  "npcVictim": {
+    "name": "Konrad von Esche",
+    "role": "Sammler & Finanzier",
+    "bio": "Er trug eine verschlossene Dokumentenmappe mit sich, deren Inhalt mehrere Karrieren zerstören konnte."
+  },
+  "orte": [
+    "Speisewagen",
+    "Aussichts-Lounge",
+    "Schlafwagen A",
+    "Gepäckabteil",
+    "Barwagen",
+    "Dienstgang"
+  ],
+  "zeitfenster": [
+    "22:00–22:20",
+    "22:20–22:40",
+    "22:40–23:00",
+    "23:00–23:20"
+  ],
+  "gegenstaende": [
+    "Messing-Abteilschlüssel",
+    "Zerbrochenes Monokel",
+    "Kaffee-Thermosflasche",
+    "Seidenhandschuh",
+    "Gestempelter Gepäckschein",
+    "Antiker Füllfederhalter",
+    "Gefaltetes Telegramm"
+  ],
+  "motive": [
+    "Erpressung mit alten Briefen",
+    "Streit um eine gefälschte Skizze",
+    "Verlust eines Familienbetriebs",
+    "Geheimer Verrat an die Presse",
+    "Unerledigte Schulden",
+    "Verhinderung einer Enterbung"
+  ],
+  "harmlessSecrets": [
+    "Du hast heimlich den Sitzplatz getauscht, um näher am Fenster zu sitzen.",
+    "Du hast dein Zugticket erst fünf Minuten vor Abfahrt gefunden.",
+    "Du hast im Speisewagen aus Versehen die falsche Jacke gegriffen.",
+    "Du hast heute ein kurzes Telegramm verschickt, das nichts mit dem Opfer zu tun hat.",
+    "Du besitzt ein geborgtes Taschenbuch mit peinlichen Randnotizen.",
+    "Du hast kurz im Dienstgang nach einem ruhigen Ort zum Telefonieren gesucht.",
+    "Du hast beim Anstoßen deinen Drink fast verschüttet und es niemandem gesagt.",
+    "Du wolltest eigentlich in Frankfurt aussteigen."
+  ],
+  "characters": [
+    {
+      "name": "Dr. Vera Lindemann",
+      "role": "Kunsthistorikerin",
+      "vibe": "Scharfsinnig, bestimmt, erkennt jede Fälschung."
+    },
+    {
+      "name": "Maximilian Berger",
+      "role": "Zugschaffner im VIP-Dienst",
+      "vibe": "Höflich, weiß genau, welche Tür wann klappert."
+    },
+    {
+      "name": "Sonia Keller",
+      "role": "Reisejournalistin",
+      "vibe": "Stellt genau die Fragen, die niemand beantworten will."
+    },
+    {
+      "name": "Anton Graf von Roth",
+      "role": "Ehemaliger Diplomat",
+      "vibe": "Weltgewandt, glatt, redet gern um den heißen Brei."
+    },
+    {
+      "name": "Hannah Busch",
+      "role": "Privatsekretärin",
+      "vibe": "Organisiert, still, verpasst kein einziges Detail."
+    },
+    {
+      "name": "David Novak",
+      "role": "Antiquitätenhändler",
+      "vibe": "Charmant, aber spürbar unter finanziellem Druck."
+    }
+  ]
+}

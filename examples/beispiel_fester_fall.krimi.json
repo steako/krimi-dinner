@@ -1,0 +1,388 @@
+{
+  "format": "krimi-case/v1",
+  "mode": "fixed_case",
+  "id": "hotel_rezept",
+  "profile": "familie",
+  "victimMode": "npc",
+  "seed": 4242,
+  "title": "Das verschwundene Goldrezept im Grand-Hotel",
+  "subtitle": "Ein legendärer Schokoladenkuchen, eine große Back-Gala und ein leerer Tresor!",
+  "settingSummary": "Heute Abend steigt das große Fest im Grand-Hotel „Zuckerhut“. Das streng geheime Rezept für die berühmte Gold-Torte wurde sicher verwahrt — bis jemand es heimlich stibitzt hat!",
+  "crimeIntro": "Gerade als die große Glocken-Uhr schlägt, fällt der Strom in der Backstube kurz aus. Als das Licht wieder angeht, ist der Tresor leer! Zum Glück hat jeder von euch wichtige Spuren bemerkt.",
+  "victim": {
+    "name": "Chef-Konditor Meister Praliné",
+    "role": "Berühmter Torten-Erfinder",
+    "bio": "Er hatte das goldene Rezeptbuch seit 30 Jahren gehütet wie einen Schatz. Jetzt steht das Fest auf der Kippe — findet heraus, wer das Rezept gemopst hat!"
+  },
+  "crimeFacts": {
+    "ort": "Backstube",
+    "zeit": "16:00–16:15",
+    "geg": "Klebriger Silberlöffel",
+    "motiv": "Wollte das Rezept für Mama abschreiben"
+  },
+  "domains": {
+    "orte": [
+      "Backstube",
+      "Wintergarten",
+      "Kühlkammer",
+      "Festsaal",
+      "Dach-Terrasse",
+      "Lobby-Lounge"
+    ],
+    "zeitfenster": [
+      "16:00–16:15",
+      "16:15–16:30",
+      "16:30–16:45",
+      "16:45–17:00"
+    ],
+    "gegenstaende": [
+      "Klebriger Silberlöffel",
+      "Mehlige Schürze",
+      "Goldene Büroklammer",
+      "Schoko-Taschentuch",
+      "Quietschende Keksdose",
+      "Mini-Taschenlampe",
+      "Geheime Einkaufsliste"
+    ],
+    "motive": [
+      "Wollte den Wettbewerb gewinnen",
+      "Wollte das Rezept für Mama abschreiben",
+      "War beleidigt wegen der kleinen Portion",
+      "Wollte es als Überraschung backen",
+      "Wollte eine Wette mit Freunden gewinnen",
+      "War furchtbar neugierig auf die Geheimzutat"
+    ]
+  },
+  "players": [
+    {
+      "name": "Mia Krümel",
+      "role": "Jung-Bäckerin",
+      "vibe": "Flink, fröhlich, hat immer Mehl auf der Nasenspitze.",
+      "isCulprit": false,
+      "isVictim": false,
+      "secret": "Du hast aus Versehen Zimt statt Kakao in deine Tasse gestreut.",
+      "ownFacts": {
+        "ort": "Backstube",
+        "zeit": "16:00–16:15",
+        "geg": "Mehlige Schürze",
+        "motiv": "War furchtbar neugierig auf die Geheimzutat"
+      },
+      "tasks": {
+        "onboarding": "Stelle dich der Runde kurz als Mia Krümel vor und verrate einen lustigen Spleen — aber noch nicht dein Geheimnis!",
+        "vor_der_tat": "Mache Noah Keks ein freundliches Kompliment und merke dir genau, wer nervös wirkt!",
+        "tat": "Schau dir die neuen Tatort-Infos an und überlege, wer von euch im genannten Bereich oder Zeitfenster war.",
+        "runde_1": "Teile deinen neuen Hinweis mit der Runde und frage Benno Nuss, wo er/sie zuerst war!",
+        "runde_2": "Vergleiche deine Spur laut mit den anderen und prüfe, wer gerade besonders verdächtig schmunzelt.",
+        "runde_3": "Jetzt zählt alles! Teile deinen letzten Hinweis und sage laut, welche 2 Personen du am verdächtigsten findest.",
+        "finale": "Gib deinen geheimen Tipp ab und diskutiere mit, bevor die Auflösung startet."
+      },
+      "clues": {
+        "1": [
+          {
+            "id": "C2",
+            "core": false,
+            "text": "Sofie Vanille war sicher im/auf dem Bereich „Backstube“.",
+            "logic": {
+              "type": "PERSON_EQ",
+              "attr": "ort",
+              "pName": "Sofie Vanille",
+              "val": "Backstube"
+            }
+          }
+        ],
+        "2": [
+          {
+            "id": "C7",
+            "core": true,
+            "text": "Tessa Kirsche hatte NICHT „Klebriger Silberlöffel“ dabei.",
+            "logic": {
+              "type": "PERSON_NEQ",
+              "attr": "geg",
+              "pName": "Tessa Kirsche",
+              "val": "Klebriger Silberlöffel"
+            }
+          }
+        ],
+        "3": [
+          {
+            "id": "C11",
+            "core": false,
+            "text": "Mindestens eine/r von Sofie Vanille oder Benno Nuss hatte das Motiv „Wollte das Rezept für Mama abschreiben“.",
+            "logic": {
+              "type": "AT_LEAST_ONE_EQ",
+              "attr": "motiv",
+              "pNames": [
+                "Sofie Vanille",
+                "Benno Nuss"
+              ],
+              "val": "Wollte das Rezept für Mama abschreiben"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Noah Keks",
+      "role": "Schatzmeister der Küche",
+      "vibe": "Ordentlich, zählt sogar die Zuckerstreusel.",
+      "isCulprit": false,
+      "isVictim": false,
+      "secret": "Du wolltest eigentlich ein Foto mit dem größten Schokobrunnen machen.",
+      "ownFacts": {
+        "ort": "Wintergarten",
+        "zeit": "16:00–16:15",
+        "geg": "Mehlige Schürze",
+        "motiv": "Wollte das Rezept für Mama abschreiben"
+      },
+      "tasks": {
+        "onboarding": "Stelle dich der Runde kurz als Noah Keks vor und verrate einen lustigen Spleen — aber noch nicht dein Geheimnis!",
+        "vor_der_tat": "Suche dir Mia Krümel und frage, was er/sie vor dem großen Fest am liebsten entdecken möchte.",
+        "tat": "Schau dir die neuen Tatort-Infos an und überlege, wer von euch im genannten Bereich oder Zeitfenster war.",
+        "runde_1": "Teile deinen neuen Hinweis mit der Runde und frage Benno Nuss, wo er/sie zuerst war!",
+        "runde_2": "Vergleiche deine Spur laut mit den anderen und prüfe, wer gerade besonders verdächtig schmunzelt.",
+        "runde_3": "Jetzt zählt alles! Teile deinen letzten Hinweis und sage laut, welche 2 Personen du am verdächtigsten findest.",
+        "finale": "Gib deinen geheimen Tipp ab und diskutiere mit, bevor die Auflösung startet."
+      },
+      "clues": {
+        "1": [
+          {
+            "id": "C3",
+            "core": false,
+            "text": "Mia Krümel und Sofie Vanille waren zur selben Zeit am selben Ort.",
+            "logic": {
+              "type": "SAME_ATTR",
+              "attr": "ort",
+              "p1Name": "Mia Krümel",
+              "p2Name": "Sofie Vanille"
+            }
+          }
+        ],
+        "2": [
+          {
+            "id": "C9",
+            "core": true,
+            "text": "Mia Krümel hatte NICHT „Klebriger Silberlöffel“ dabei.",
+            "logic": {
+              "type": "PERSON_NEQ",
+              "attr": "geg",
+              "pName": "Mia Krümel",
+              "val": "Klebriger Silberlöffel"
+            }
+          }
+        ],
+        "3": [
+          {
+            "id": "C12",
+            "core": false,
+            "text": "Tessa Kirsche hatte entweder das Motiv „Wollte eine Wette mit Freunden gewinnen“ oder „Wollte das Rezept für Mama abschreiben“.",
+            "logic": {
+              "type": "PERSON_IN_PAIR",
+              "attr": "motiv",
+              "pName": "Tessa Kirsche",
+              "v1": "Wollte eine Wette mit Freunden gewinnen",
+              "v2": "Wollte das Rezept für Mama abschreiben"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Benno Nuss",
+      "role": "Zauberkünstler",
+      "vibe": "Clever, kennt jeden Trick und jede Ablenkung.",
+      "isCulprit": true,
+      "isVictim": false,
+      "secret": "DU BIST DIEB*IN / SCHLINGEL! Dein wahres Motiv: „Wollte das Rezept für Mama abschreiben“. Du darfst mündlich bluffen, aber KEINE App-Hinweise fälschen!",
+      "ownFacts": {
+        "ort": "Backstube",
+        "zeit": "16:00–16:15",
+        "geg": "Klebriger Silberlöffel",
+        "motiv": "Wollte das Rezept für Mama abschreiben"
+      },
+      "tasks": {
+        "onboarding": "Stelle dich der Runde kurz als Benno Nuss vor und verrate einen lustigen Spleen — aber noch nicht dein Geheimnis!",
+        "vor_der_tat": "Suche dir Noah Keks und frage, was er/sie vor dem großen Fest am liebsten entdecken möchte.",
+        "tat": "Bleib ganz ruhig! Du bist Dieb*in / Schlingel. Lies alle App-Beweise wahrheitsgemäß vor — aber mündlich darfst du geschickt bluffen!",
+        "runde_1": "Teile deinen neuen Hinweis mit der Runde und frage Tessa Kirsche, wo er/sie zuerst war!",
+        "runde_2": "Vergleiche deine Spur laut mit den anderen und prüfe, wer gerade besonders verdächtig schmunzelt.",
+        "runde_3": "Jetzt zählt alles! Teile deinen letzten Hinweis und sage laut, welche 2 Personen du am verdächtigsten findest.",
+        "finale": "Gib deinen geheimen Tipp ab und diskutiere mit, bevor die Auflösung startet."
+      },
+      "clues": {
+        "1": [
+          {
+            "id": "C5",
+            "core": false,
+            "text": "Benno Nuss und Sofie Vanille waren zur selben Zeit am selben Ort.",
+            "logic": {
+              "type": "SAME_ATTR",
+              "attr": "ort",
+              "p1Name": "Benno Nuss",
+              "p2Name": "Sofie Vanille"
+            }
+          }
+        ],
+        "2": [
+          {
+            "id": "C8",
+            "core": false,
+            "text": "Mindestens eine/r von Sofie Vanille oder Benno Nuss hatte das Motiv „Wollte das Rezept für Mama abschreiben“.",
+            "logic": {
+              "type": "AT_LEAST_ONE_EQ",
+              "attr": "motiv",
+              "pNames": [
+                "Sofie Vanille",
+                "Benno Nuss"
+              ],
+              "val": "Wollte das Rezept für Mama abschreiben"
+            }
+          }
+        ],
+        "3": [
+          {
+            "id": "C13",
+            "core": false,
+            "text": "Noah Keks und Benno Nuss waren garantiert an verschiedenen Orten.",
+            "logic": {
+              "type": "DIFF_ATTR",
+              "attr": "ort",
+              "p1Name": "Noah Keks",
+              "p2Name": "Benno Nuss"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Sofie Vanille",
+      "role": "Sängerin der Gala",
+      "vibe": "Mutig, lautstark, hört sogar das kleinste Rascheln.",
+      "isCulprit": false,
+      "isVictim": false,
+      "secret": "Du hast vor dem Essen schon zwei Marzipan-Sterne probiert.",
+      "ownFacts": {
+        "ort": "Backstube",
+        "zeit": "16:00–16:15",
+        "geg": "Klebriger Silberlöffel",
+        "motiv": "War furchtbar neugierig auf die Geheimzutat"
+      },
+      "tasks": {
+        "onboarding": "Stelle dich der Runde kurz als Sofie Vanille vor und verrate einen lustigen Spleen — aber noch nicht dein Geheimnis!",
+        "vor_der_tat": "Erzähle der Runde von einem kleinen Missgeschick, das dir heute schon passiert ist — ohne dein Geheimnis zu verraten.",
+        "tat": "Schau dir die neuen Tatort-Infos an und überlege, wer von euch im genannten Bereich oder Zeitfenster war.",
+        "runde_1": "Teile deinen neuen Hinweis mit der Runde und frage Mia Krümel, wo er/sie zuerst war!",
+        "runde_2": "Vergleiche deine Spur laut mit den anderen und prüfe, wer gerade besonders verdächtig schmunzelt.",
+        "runde_3": "Jetzt zählt alles! Teile deinen letzten Hinweis und sage laut, welche 2 Personen du am verdächtigsten findest.",
+        "finale": "Gib deinen geheimen Tipp ab und diskutiere mit, bevor die Auflösung startet."
+      },
+      "clues": {
+        "1": [
+          {
+            "id": "C4",
+            "core": true,
+            "text": "Noah Keks war sicher im/auf dem Bereich „Wintergarten“.",
+            "logic": {
+              "type": "PERSON_EQ",
+              "attr": "ort",
+              "pName": "Noah Keks",
+              "val": "Wintergarten"
+            }
+          }
+        ],
+        "2": [
+          {
+            "id": "C10",
+            "core": false,
+            "text": "Sofie Vanille hatte eindeutig „Klebriger Silberlöffel“ dabei.",
+            "logic": {
+              "type": "PERSON_EQ",
+              "attr": "geg",
+              "pName": "Sofie Vanille",
+              "val": "Klebriger Silberlöffel"
+            }
+          }
+        ],
+        "3": [
+          {
+            "id": "C15",
+            "core": true,
+            "text": "Sofie Vanille hatte NICHT das Motiv „Wollte das Rezept für Mama abschreiben“.",
+            "logic": {
+              "type": "PERSON_NEQ",
+              "attr": "motiv",
+              "pName": "Sofie Vanille",
+              "val": "Wollte das Rezept für Mama abschreiben"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Tessa Kirsche",
+      "role": "Spurensucherin",
+      "vibe": "Scharfsinnig, lässt sich nichts vormachen.",
+      "isCulprit": false,
+      "isVictim": false,
+      "secret": "Du findest Rosinen im Kuchen schrecklich, hast aber nichts gesagt.",
+      "ownFacts": {
+        "ort": "Backstube",
+        "zeit": "16:00–16:15",
+        "geg": "Quietschende Keksdose",
+        "motiv": "Wollte eine Wette mit Freunden gewinnen"
+      },
+      "tasks": {
+        "onboarding": "Stelle dich der Runde kurz als Tessa Kirsche vor und verrate einen lustigen Spleen — aber noch nicht dein Geheimnis!",
+        "vor_der_tat": "Suche dir Mia Krümel und frage, was er/sie vor dem großen Fest am liebsten entdecken möchte.",
+        "tat": "Schau dir die neuen Tatort-Infos an und überlege, wer von euch im genannten Bereich oder Zeitfenster war.",
+        "runde_1": "Teile deinen neuen Hinweis mit der Runde und frage Benno Nuss, wo er/sie zuerst war!",
+        "runde_2": "Vergleiche deine Spur laut mit den anderen und prüfe, wer gerade besonders verdächtig schmunzelt.",
+        "runde_3": "Jetzt zählt alles! Teile deinen letzten Hinweis und sage laut, welche 2 Personen du am verdächtigsten findest.",
+        "finale": "Gib deinen geheimen Tipp ab und diskutiere mit, bevor die Auflösung startet."
+      },
+      "clues": {
+        "1": [
+          {
+            "id": "C1",
+            "core": false,
+            "text": "Noah Keks und Benno Nuss waren garantiert an verschiedenen Orten.",
+            "logic": {
+              "type": "DIFF_ATTR",
+              "attr": "ort",
+              "p1Name": "Noah Keks",
+              "p2Name": "Benno Nuss"
+            }
+          }
+        ],
+        "2": [
+          {
+            "id": "C6",
+            "core": false,
+            "text": "Mindestens eine/r von Benno Nuss oder Sofie Vanille hatte „Klebriger Silberlöffel“.",
+            "logic": {
+              "type": "AT_LEAST_ONE_EQ",
+              "attr": "geg",
+              "pNames": [
+                "Benno Nuss",
+                "Sofie Vanille"
+              ],
+              "val": "Klebriger Silberlöffel"
+            }
+          }
+        ],
+        "3": [
+          {
+            "id": "C14",
+            "core": false,
+            "text": "Mia Krümel und Sofie Vanille waren zur selben Zeit am selben Ort.",
+            "logic": {
+              "type": "SAME_ATTR",
+              "attr": "ort",
+              "p1Name": "Mia Krümel",
+              "p2Name": "Sofie Vanille"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

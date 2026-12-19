@@ -274,9 +274,100 @@ test("Alle statischen Top-Level IDs in app.js existieren in index.html", () => {
   for (const id of required) {
     assert.ok(html.includes(`id="${id}"`), `index.html fehlt id="${id}"`);
   }
-  for (const file of ["scenarios.js", "engine.js", "storyteller.js", "sync.js", "app.js"]) {
+  for (const file of ["scenarios.js", "engine.js", "case_format.js", "storyteller.js", "sync.js", "app.js"]) {
     assert.ok(html.includes(`src="${file}"`), `index.html lädt ${file} nicht`);
   }
+});
+
+console.log("\n=== 6. Externes Fall-Format (krimi-case/v1) ===");
+const CASE_FORMAT = require("./docs/case_format.js");
+
+test("Beispiel-Szenario importieren und mit Solver generieren", () => {
+  const ex = CASE_FORMAT.getExampleScenarioJson();
+  const res = CASE_FORMAT.parseAndValidateExternalCase(JSON.stringify(ex), ENGINE, SCENARIOS);
+  assert.strictEqual(res.ok, true, JSON.stringify(res.errors));
+  assert.strictEqual(res.mode, "scenario");
+  const game = ENGINE.generateGame({
+    playerCount: 6,
+    victimMode: "npc",
+    profileId: res.profileId,
+    customScenario: res.scenario,
+    seed: 555,
+  });
+  assert.strictEqual(game.verification.ok, true, JSON.stringify(game.verification.errors));
+  assert.strictEqual(game.scenario.title, ex.title);
+});
+
+test("Round-Trip Export -> Import eines festen Falls mit exakter Logik-Prüfung", () => {
+  const exFixed = CASE_FORMAT.getExampleFixedCaseJson(ENGINE, SCENARIOS);
+  const res = CASE_FORMAT.parseAndValidateExternalCase(JSON.stringify(exFixed), ENGINE, SCENARIOS);
+  assert.strictEqual(res.ok, true, JSON.stringify(res.errors));
+  assert.strictEqual(res.mode, "fixed_case");
+  assert.strictEqual(res.verificationStatus, "verified_logic");
+  assert.strictEqual(res.game.verification.ok, true);
+  assert.strictEqual(res.game.isExternalFixedCase, true);
+});
+
+test("Freitext-Import ohne logic-Felder wird als text_only akzeptiert mit Warnung", () => {
+  const exFixed = CASE_FORMAT.getExampleFixedCaseJson(ENGINE, SCENARIOS);
+  for (const pl of exFixed.players) {
+    for (const r of ["1", "2", "3"]) {
+      for (const c of pl.clues[r]) delete c.logic;
+    }
+  }
+  const res = CASE_FORMAT.parseAndValidateExternalCase(exFixed, ENGINE, SCENARIOS);
+  assert.strictEqual(res.ok, true, JSON.stringify(res.errors));
+  assert.strictEqual(res.verificationStatus, "text_only");
+  assert.ok(res.warnings.length >= 1);
+  assert.strictEqual(res.game.verification.textOnly, true);
+});
+
+test("Ungültiger externer Fall (2 Täter) wird sauber abgelehnt", () => {
+  const bad = CASE_FORMAT.getExampleFixedCaseJson(ENGINE, SCENARIOS);
+  bad.players[0].isCulprit = true;
+  bad.players[1].isCulprit = true;
+  const res = CASE_FORMAT.parseAndValidateExternalCase(bad, ENGINE, SCENARIOS);
+  assert.strictEqual(res.ok, false);
+  assert.ok(res.errors.some((e) => e.includes("isCulprit")));
+});
+
+console.log("\n=== 7. Test-Bots (Allein-Durchspielen in 1 Tab) ===");
+test("1 Host + 4 Test-Bots spielen komplett von Lobby bis Reveal durch", () => {
+  const game = ENGINE.generateGame({ playerCount: 5, victimMode: "player", profileId: "erwachsene", seed: 3030 });
+  const room = new SYNC.KrimiHostRoom({
+    roomCode: "BOT99",
+    game,
+    storyOverlay: null,
+    engine: ENGINE,
+  });
+  room.registerHostPlayer("host-tok", "Tester");
+  const added = room.fillWithTestBots();
+  assert.strictEqual(added, 4);
+  assert.strictEqual(room.readySet.size, 4);
+  assert.strictEqual(room._getPublicRoster().filter((r) => r.isBot).length, 4);
+
+  // Entfernen & neu füllen testen
+  const removed = room.removeTestBots();
+  assert.strictEqual(removed, 4);
+  assert.strictEqual(room.slots.size, 1);
+  assert.strictEqual(room.fillWithTestBots(), 4);
+
+  // Host klickt in jeder Phase bereit -> automatischer Durchlauf bis finale
+  const expected = ["onboarding", "vor_der_tat", "tat", "runde_1", "runde_2", "runde_3", "finale"];
+  for (const ph of expected) {
+    room.setPlayerReady(room.hostPlayerIdx, true);
+    assert.strictEqual(room.phase, ph, `Erwartete Phase ${ph}, war ${room.phase}`);
+  }
+
+  // Im Finale haben alle 4 Bots schon abgestimmt -> Host-Stimme triggert sofort reveal!
+  assert.strictEqual(Object.keys(room.votes).length, 4);
+  room.submitVote(room.hostPlayerIdx, {
+    culpritIdx: game.culpritPlayerIdx,
+    geg: game.crimeFacts.geg,
+    motiv: game.crimeFacts.motiv,
+  });
+  assert.strictEqual(room.phase, "reveal");
+  assert.ok(room.revealPacket && room.revealPacket.culpritName);
 });
 
 console.log(`\nErgebnis: ${passed} Tests bestanden.\n`);

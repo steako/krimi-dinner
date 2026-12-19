@@ -346,13 +346,14 @@
       : `Gib deine geheime Stimme ab. Erst wenn alle abgestimmt haben, wird der Fall enthüllt!`;
   }
 
-  function generateSingleAttempt({ playerCount, victimMode, profileId, scenarioId, seed }) {
+  function generateSingleAttempt({ playerCount, victimMode, profileId, scenarioId, seed, customScenario }) {
     const rng = createRng(seed);
     const profile = SCENARIOS.getProfile(profileId);
-    const scenario =
-      scenarioId && scenarioId !== "random"
-        ? SCENARIOS.getScenario(profileId, scenarioId)
-        : pick(profile.scenarios, rng);
+    const scenario = customScenario
+      ? customScenario
+      : scenarioId && scenarioId !== "random"
+      ? SCENARIOS.getScenario(profileId, scenarioId)
+      : pick(profile.scenarios, rng);
 
     const n = Math.min(12, Math.max(5, Number(playerCount) || 6));
     const chosenChars = shuffle(scenario.characters, rng).slice(0, n);
@@ -870,6 +871,7 @@
         profileId: opts.profileId || "erwachsene",
         scenarioId: opts.scenarioId || "random",
         seed: baseSeed + attempt,
+        customScenario: opts.customScenario || null,
       });
       if (game.verification.ok) {
         return game;
@@ -973,6 +975,8 @@
       usedAiStory: !!storyOverlay,
       verificationSummary: {
         ok: game.verification.ok,
+        textOnly: !!game.verification.textOnly,
+        isExternal: !!(game.isExternalFixedCase || game.scenario.isExternal),
         survivorsAfterR1: game.verification.survivorsAfterR1,
         survivorsAfterR2: game.verification.survivorsAfterR2,
         survivorsAfterR3: game.verification.survivorsAfterR3,
@@ -1002,12 +1006,15 @@
       };
     });
 
-    const proofSteps = [
-      `Ausgangslage (${game.profile.crimeNoun}): ${game.profile.locationLabel} „${game.crimeFacts.ort}“ im Zeitfenster ${game.crimeFacts.zeit}.`,
-      `Runde 1 (Alibis & Orte): Nach den ersten Aussagen blieben noch ${game.verification.survivorsAfterR1} Verdächtige im Rennen.`,
-      `Runde 2 (${game.profile.itemLabel}: „${game.crimeFacts.geg}“): Durch die Spurenhinweise reduzierte sich der Kreis auf ${game.verification.survivorsAfterR2} Verdächtige.`,
-      `Runde 3 (${game.profile.motiveLabel}: „${game.crimeFacts.motiv}“): Die letzten Kernbeweise schließen alle Unschuldigen aus — exakt 1 Person bleibt übrig: ${culprit.name}!`,
-    ];
+    const proofSteps =
+      game.externalProofSteps && game.externalProofSteps.length > 0
+        ? game.externalProofSteps
+        : [
+            `Ausgangslage (${game.profile.crimeNoun}): ${game.profile.locationLabel} „${game.crimeFacts.ort}“ im Zeitfenster ${game.crimeFacts.zeit}.`,
+            `Runde 1 (Alibis & Orte): Nach den ersten Aussagen blieben noch ${game.verification.survivorsAfterR1} Verdächtige im Rennen.`,
+            `Runde 2 (${game.profile.itemLabel}: „${game.crimeFacts.geg}“): Durch die Spurenhinweise reduzierte sich der Kreis auf ${game.verification.survivorsAfterR2} Verdächtige.`,
+            `Runde 3 (${game.profile.motiveLabel}: „${game.crimeFacts.motiv}“): Die letzten Kernbeweise schließen alle Unschuldigen aus — exakt 1 Person bleibt übrig: ${culprit.name}!`,
+          ];
 
     return {
       culpritPlayerIdx: game.culpritPlayerIdx,

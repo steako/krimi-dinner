@@ -3,12 +3,14 @@
 
   const SCENARIOS = window.KRIMI_SCENARIOS;
   const ENGINE = window.KRIMI_ENGINE;
+  const CASE_FORMAT = window.KRIMI_CASE_FORMAT;
   const STORY = window.KRIMI_STORYTELLER;
   const SYNC = window.KRIMI_SYNC;
 
   const LS_KEY_GEMINI = "krimi_dinner_gemini_key";
   const LS_KEY_THEME = "krimi_dinner_theme";
   const LS_KEY_NICK = "krimi_dinner_nickname";
+  const LS_KEY_CUSTOM_SCENARIOS = "krimi_dinner_custom_scenarios";
   const LS_KEY_SESSION_PREFIX = "krimi_dinner_tok_";
   const LS_KEY_NOTEBOOK_PREFIX = "krimi_dinner_notes_";
 
@@ -31,6 +33,7 @@
     mode: null, // host | client | offline
     roomCode: "",
     nickname: localStorage.getItem(LS_KEY_NICK) || "",
+    testTabMode: false,
     offlineSlot: 0,
     offlinePhaseIdx: 0, // index into ["onboarding",...,"finale","reveal"]
     offlineVote: null,
@@ -49,6 +52,14 @@
       showApiKey: false,
       autoFallback: true,
     },
+
+    // External case / scenario import state
+    customScenarios: loadCustomScenarios(),
+    activeExternalFixed: null, // { id, title, profileId, playerCount, victimMode, verificationStatus, game, warnings }
+    importRawText: "",
+    importResult: null,
+    openImportPanel: false,
+    showLobbyTestPanel: false,
 
     aiStatus: "",
     aiBusy: false,
@@ -72,6 +83,38 @@
     connecting: false,
     setupError: "",
   };
+
+  function loadCustomScenarios() {
+    try {
+      const raw = localStorage.getItem(LS_KEY_CUSTOM_SCENARIOS);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveCustomScenarios(list) {
+    try {
+      localStorage.setItem(LS_KEY_CUSTOM_SCENARIOS, JSON.stringify(list));
+    } catch (_) {}
+  }
+
+  function downloadJsonFile(obj, filename) {
+    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function getActiveStorage() {
+    return state.testTabMode ? window.sessionStorage : window.localStorage;
+  }
 
   function escHtml(str) {
     return String(str ?? "")
@@ -111,6 +154,7 @@
     if (state.p2pLogs.length > 60) state.p2pLogs.shift();
     const box = document.getElementById("p2pLogBox");
     if (box) {
+      box.classList.remove("hidden");
       box.innerHTML = renderLogLines(state.p2pLogs);
       box.scrollTop = box.scrollHeight;
     }
@@ -137,7 +181,7 @@
 
   function loadNotebook() {
     try {
-      const raw = localStorage.getItem(getNotebookKey());
+      const raw = getActiveStorage().getItem(getNotebookKey());
       return raw ? JSON.parse(raw) : { marks: {}, text: "" };
     } catch (_) {
       return { marks: {}, text: "" };
@@ -146,16 +190,17 @@
 
   function saveNotebook(nb) {
     try {
-      localStorage.setItem(getNotebookKey(), JSON.stringify(nb));
+      getActiveStorage().setItem(getNotebookKey(), JSON.stringify(nb));
     } catch (_) {}
   }
 
   function getSessionToken(roomCode) {
+    const store = getActiveStorage();
     const k = LS_KEY_SESSION_PREFIX + roomCode.toUpperCase();
-    let tok = localStorage.getItem(k);
+    let tok = store.getItem(k);
     if (!tok) {
       tok = SYNC.generateToken();
-      localStorage.setItem(k, tok);
+      store.setItem(k, tok);
     }
     return tok;
   }
@@ -380,6 +425,14 @@
           <span style="font-size:1.3rem;color:var(--accent);">→</span>
         </button>
 
+        <button id="goImportBtn" class="card" style="text-align:left;padding:1.15rem 1.2rem;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:1rem;color:var(--text);">
+          <div>
+            <div style="font-weight:700;font-size:1.08rem;margin-bottom:0.2rem;">📂 Eigenen Fall / Szenario mitbringen (JSON)</div>
+            <div class="muted" style="font-size:0.87rem;line-height:1.4;">Importiere eigene Szenario-Pakete oder fertige Fälle im Format <code>krimi-case/v1</code> — inkl. Validierung &amp; Logik-Prüfung.</div>
+          </div>
+          <span style="font-size:1.3rem;color:var(--accent);">→</span>
+        </button>
+
         <button id="goOfflineBtn" class="card" style="text-align:left;padding:1.15rem 1.2rem;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:1rem;color:var(--text);">
           <div>
             <div style="font-weight:700;font-size:1.08rem;margin-bottom:0.2rem;">🎲 Offline / Seed-Modus (Fallback)</div>
@@ -406,12 +459,19 @@
   function bindHome() {
     document.getElementById("goHostBtn").onclick = () => {
       state.setupError = "";
+      state.openImportPanel = false;
       state.view = "host-setup";
       render();
     };
     document.getElementById("goJoinBtn").onclick = () => {
       state.setupError = "";
       state.view = "join-setup";
+      render();
+    };
+    document.getElementById("goImportBtn").onclick = () => {
+      state.setupError = "";
+      state.openImportPanel = true;
+      state.view = "host-setup";
       render();
     };
     document.getElementById("goOfflineBtn").onclick = () => {
@@ -421,20 +481,87 @@
     };
   }
 
-  function getScenarioOptionsHtml(profileId, selectedId) {
+  function getScenarioOptionsHtml(profileId, selectedId, includeCustom = true) {
     const profile = SCENARIOS.getProfile(profileId);
     let html = `<option value="random" ${selectedId === "random" ? "selected" : ""}>🎲 Zufälliges Szenario</option>`;
     for (const s of profile.scenarios) {
       html += `<option value="${escHtml(s.id)}" ${selectedId === s.id ? "selected" : ""}>${escHtml(s.title)}</option>`;
     }
+    if (includeCustom && state.customScenarios.length > 0) {
+      const matching = state.customScenarios.filter((c) => c.profileId === profileId || c.profileId === "erwachsene" || c.profileId === "familie");
+      if (matching.length > 0) {
+        html += `<optgroup label="Importierte Szenarien">`;
+        for (const c of matching) {
+          html += `<option value="${escHtml(c.id)}" ${selectedId === c.id ? "selected" : ""}>📂 ${escHtml(c.title)} (max. ${Math.min(12, c.characters.length)} Sp.)</option>`;
+        }
+        html += `</optgroup>`;
+      }
+    }
     return html;
+  }
+
+  function findCustomScenarioById(id) {
+    return state.customScenarios.find((s) => s.id === id) || null;
+  }
+
+  function renderImportResultBox(res) {
+    if (!res) return "";
+    if (!res.ok) {
+      return `
+        <div class="card-soft" role="alert" style="padding:0.75rem 0.9rem;border-color:var(--danger);color:var(--danger);font-size:0.84rem;">
+          <strong>Import fehlgeschlagen:</strong>
+          <ul style="margin:0.35rem 0 0;padding-left:1.15rem;">
+            ${(res.errors || []).map((e) => `<li>${escHtml(e)}</li>`).join("")}
+          </ul>
+        </div>
+      `;
+    }
+    const badgeLabel =
+      res.mode === "scenario"
+        ? "Szenario-Vorlage (Solver aktiv)"
+        : res.verificationStatus === "verified_logic"
+        ? "Fester Fall · Logik 100 % verifiziert"
+        : "Fester Fall · Freitext-Hinweise";
+    return `
+      <div class="card-soft" style="padding:0.75rem 0.9rem;border-color:var(--ok);font-size:0.84rem;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.4rem;">
+          <span class="badge badge-ok">✅ ${escHtml(badgeLabel)}</span>
+          <strong>${escHtml(res.title)}</strong>
+        </div>
+        ${
+          res.warnings && res.warnings.length > 0
+            ? `<ul class="muted" style="margin:0.4rem 0 0;padding-left:1.15rem;font-size:0.79rem;">
+                ${res.warnings.map((w) => `<li>${escHtml(w)}</li>`).join("")}
+              </ul>`
+            : ""
+        }
+      </div>
+    `;
   }
 
   function renderHostSetup() {
     const f = state.form;
+    const extFixed = state.activeExternalFixed;
     const modelOpts = Object.entries(STORY.GEMINI_MODEL_CONFIG)
       .map(([id, cfg]) => `<option value="${escHtml(id)}" ${f.model === id ? "selected" : ""}>${escHtml(cfg.label)}</option>`)
       .join("");
+
+    const savedScenariosHtml =
+      state.customScenarios.length > 0
+        ? `
+        <div style="display:grid;gap:0.35rem;">
+          <div class="label" style="margin:0;">Gespeicherte eigene Szenarien</div>
+          ${state.customScenarios
+            .map(
+              (s) => `
+            <div class="card-soft" style="padding:0.45rem 0.65rem;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;font-size:0.82rem;">
+              <span><strong>${escHtml(s.title)}</strong> <span class="muted">(${escHtml(s.profileId)}, ${s.characters.length} Rollen)</span></span>
+              <button type="button" class="btn btn-ghost delete-custom-scenario-btn" data-sid="${escHtml(s.id)}" style="color:var(--danger);padding:0.2rem 0.45rem;font-size:0.76rem;">Entfernen</button>
+            </div>`
+            )
+            .join("")}
+        </div>`
+        : "";
 
     return `
       <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.85rem;">
@@ -450,6 +577,22 @@
           <input id="hostNick" class="input" type="text" maxlength="24" placeholder="z. B. Stefan" value="${escHtml(state.nickname)}" />
         </div>
 
+        ${
+          extFixed
+            ? `
+          <div class="card-soft" style="padding:0.85rem 0.95rem;border-color:var(--accent);display:grid;gap:0.45rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+              <span class="badge badge-accent">📂 Externer fester Fall aktiv</span>
+              <button id="clearExternalFixedBtn" type="button" class="btn btn-ghost" style="padding:0.2rem 0.5rem;font-size:0.78rem;">Zurück zum Generator</button>
+            </div>
+            <div style="font-weight:700;font-size:1rem;">${escHtml(extFixed.title)}</div>
+            <div class="muted" style="font-size:0.82rem;">
+              ${extFixed.playerCount} feste Rollen · ${extFixed.victimMode === "player" ? "Spieler-Opfer" : "NPC-Opfer"} ·
+              ${extFixed.verificationStatus === "verified_logic" ? "Logik 100 % verifiziert" : "Freitext-Hinweise"}
+            </div>
+          </div>
+        `
+            : `
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.8rem;">
           <div>
             <label class="label" for="profileSelect">Setting & Altersprofil</label>
@@ -487,7 +630,43 @@
             <input id="seedInput" class="input" type="number" placeholder="zufällig" value="${escHtml(f.seed)}" />
           </div>
         </div>
+        `
+        }
       </div>
+
+      <details id="importDetails" class="card" style="margin-top:0.9rem;padding:1rem 1.15rem;" ${state.openImportPanel ? "open" : ""}>
+        <summary style="cursor:pointer;font-weight:700;font-size:0.96rem;display:flex;align-items:center;justify-content:space-between;list-style:none;">
+          <span>📂 Externen Fall / Szenario mitbringen (JSON)</span>
+          <span class="badge badge-neutral">${escHtml(CASE_FORMAT.FORMAT_VERSION)}</span>
+        </summary>
+        <div style="margin-top:0.9rem;display:grid;gap:0.8rem;">
+          <p class="muted" style="margin:0;font-size:0.83rem;line-height:1.45;">
+            Lade eine <code>.json</code>-Datei hoch oder füge JSON ein — entweder als <strong>Szenario-Vorlage</strong> (unser Solver baut daraus beliebig viele eindeutige Fälle) oder als <strong>festen Fall</strong> (5–12 Rollen, optional mit Logik-Struktur). Deine Gäste brauchen keine Datei!
+          </p>
+
+          <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
+            <label class="btn btn-secondary" style="cursor:pointer;font-size:0.84rem;padding:0.5rem 0.85rem;">
+              📁 JSON-Datei wählen
+              <input id="importFileInput" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+            <button id="dlExampleScenarioBtn" type="button" class="btn btn-ghost" style="font-size:0.82rem;">⬇ Beispiel: Szenario</button>
+            <button id="dlExampleFixedBtn" type="button" class="btn btn-ghost" style="font-size:0.82rem;">⬇ Beispiel: Fester Fall</button>
+          </div>
+
+          <div>
+            <label class="label" for="importJsonTextarea">JSON einfügen</label>
+            <textarea id="importJsonTextarea" class="textarea" rows="5" placeholder='{"format":"krimi-case/v1","mode":"scenario", ...}' style="font-family:monospace;font-size:0.78rem;">${escHtml(state.importRawText)}</textarea>
+          </div>
+
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <button id="validateImportBtn" type="button" class="btn btn-primary" style="font-size:0.88rem;padding:0.55rem 0.95rem;">✓ Prüfen &amp; übernehmen</button>
+            <button id="clearImportTextBtn" type="button" class="btn btn-ghost" style="font-size:0.82rem;">Leeren</button>
+          </div>
+
+          ${renderImportResultBox(state.importResult)}
+          ${savedScenariosHtml}
+        </div>
+      </details>
 
       <details class="card" style="margin-top:0.9rem;padding:1rem 1.15rem;" ${f.apiKey || state.aiLogs.length > 0 ? "open" : ""}>
         <summary style="cursor:pointer;font-weight:700;font-size:0.96rem;display:flex;align-items:center;justify-content:space-between;list-style:none;">
@@ -537,11 +716,15 @@
 
       <div style="display:flex;flex-wrap:wrap;gap:0.65rem;margin-top:1rem;">
         <button id="startTemplateBtn" class="btn btn-primary" style="flex:1;min-width:200px;" ${state.aiBusy ? "disabled" : ""}>
-          ⚡ Sofort mit Vorlagen starten
+          ${extFixed ? "⚡ Importierten Fall starten" : "⚡ Sofort mit Vorlagen starten"}
         </button>
-        <button id="startAiBtn" class="btn btn-secondary" style="flex:1;min-width:200px;" ${state.aiBusy ? "disabled" : ""}>
-          ${state.aiBusy ? "⏳ Generiere KI-Story..." : "✨ Mit KI-Story starten"}
-        </button>
+        ${
+          extFixed && extFixed.verificationStatus === "text_only"
+            ? ""
+            : `<button id="startAiBtn" class="btn btn-secondary" style="flex:1;min-width:200px;" ${state.aiBusy ? "disabled" : ""}>
+                ${state.aiBusy ? "⏳ Generiere KI-Story..." : "✨ Mit KI-Story starten"}
+              </button>`
+        }
         ${state.aiBusy ? `<button id="abortAiBtn" class="btn btn-danger">Abbrechen</button>` : ""}
       </div>
       <p class="muted" style="font-size:0.8rem;margin:0.65rem 0 0;line-height:1.4;">
@@ -577,6 +760,35 @@
     if (thinkEl) state.form.thinkingMode = thinkEl.value;
     const themeEl = document.getElementById("customThemeInput");
     if (themeEl) state.form.customTheme = themeEl.value.trim();
+    const impEl = document.getElementById("importJsonTextarea");
+    if (impEl) state.importRawText = impEl.value;
+  }
+
+  function handleApplyExternalJson(rawText) {
+    state.importRawText = rawText;
+    const res = CASE_FORMAT.parseAndValidateExternalCase(rawText, ENGINE, SCENARIOS);
+    state.importResult = res;
+    if (res.ok && res.mode === "scenario") {
+      // Save/replace in customScenarios and select immediately
+      state.customScenarios = state.customScenarios.filter((s) => s.id !== res.scenario.id);
+      state.customScenarios.unshift(res.scenario);
+      saveCustomScenarios(state.customScenarios);
+      state.activeExternalFixed = null;
+      state.form.profileId = res.profileId;
+      state.form.scenarioId = res.scenario.id;
+      if (state.form.playerCount > res.maxPlayers) {
+        state.form.playerCount = res.maxPlayers;
+      }
+      showToast(`Szenario „${res.title}“ importiert & gespeichert!`, "ok");
+    } else if (res.ok && res.mode === "fixed_case") {
+      state.activeExternalFixed = res;
+      state.form.profileId = res.profileId;
+      showToast(`Fester Fall „${res.title}“ übernommen!`, "ok");
+    } else {
+      showToast("Import-Prüfung fehlgeschlagen — siehe Hinweise.", "err");
+    }
+    state.openImportPanel = true;
+    render();
   }
 
   function bindHostSetup() {
@@ -585,12 +797,70 @@
       state.view = "home";
       render();
     };
-    document.getElementById("profileSelect").onchange = (e) => {
-      syncHostFormFromDom();
-      state.form.profileId = e.target.value;
-      state.form.scenarioId = "random";
-      document.getElementById("scenarioSelect").innerHTML = getScenarioOptionsHtml(state.form.profileId, "random");
+    const importDet = document.getElementById("importDetails");
+    if (importDet) importDet.ontoggle = () => { state.openImportPanel = importDet.open; };
+
+    const clearFixedBtn = document.getElementById("clearExternalFixedBtn");
+    if (clearFixedBtn) {
+      clearFixedBtn.onclick = () => {
+        syncHostFormFromDom();
+        state.activeExternalFixed = null;
+        render();
+      };
+    }
+
+    const profSel = document.getElementById("profileSelect");
+    if (profSel) {
+      profSel.onchange = (e) => {
+        syncHostFormFromDom();
+        state.form.profileId = e.target.value;
+        state.form.scenarioId = "random";
+        document.getElementById("scenarioSelect").innerHTML = getScenarioOptionsHtml(state.form.profileId, "random");
+      };
+    }
+
+    const fileInput = document.getElementById("importFileInput");
+    if (fileInput) {
+      fileInput.onchange = (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          syncHostFormFromDom();
+          handleApplyExternalJson(String(reader.result || ""));
+        };
+        reader.readAsText(file, "utf-8");
+      };
+    }
+
+    document.getElementById("dlExampleScenarioBtn").onclick = () => {
+      downloadJsonFile(CASE_FORMAT.getExampleScenarioJson(), "beispiel_szenario.krimi.json");
+      showToast("Beispiel-Szenario heruntergeladen!", "ok");
     };
+    document.getElementById("dlExampleFixedBtn").onclick = () => {
+      downloadJsonFile(CASE_FORMAT.getExampleFixedCaseJson(ENGINE, SCENARIOS), "beispiel_fester_fall.krimi.json");
+      showToast("Beispiel-Fall heruntergeladen!", "ok");
+    };
+    document.getElementById("validateImportBtn").onclick = () => {
+      syncHostFormFromDom();
+      handleApplyExternalJson(state.importRawText);
+    };
+    document.getElementById("clearImportTextBtn").onclick = () => {
+      state.importRawText = "";
+      state.importResult = null;
+      render();
+    };
+    document.querySelectorAll(".delete-custom-scenario-btn").forEach((btn) => {
+      btn.onclick = () => {
+        const sid = btn.getAttribute("data-sid");
+        state.customScenarios = state.customScenarios.filter((s) => s.id !== sid);
+        saveCustomScenarios(state.customScenarios);
+        if (state.form.scenarioId === sid) state.form.scenarioId = "random";
+        showToast("Szenario entfernt.", "ok");
+        render();
+      };
+    });
+
     document.getElementById("toggleKeyVisBtn").onclick = () => {
       syncHostFormFromDom();
       state.form.showApiKey = !state.form.showApiKey;
@@ -603,7 +873,8 @@
       render();
     };
     document.getElementById("startTemplateBtn").onclick = () => launchHostRoom(false);
-    document.getElementById("startAiBtn").onclick = () => launchHostRoom(true);
+    const startAiBtn = document.getElementById("startAiBtn");
+    if (startAiBtn) startAiBtn.onclick = () => launchHostRoom(true);
     const abortBtn = document.getElementById("abortAiBtn");
     if (abortBtn) {
       abortBtn.onclick = () => {
@@ -623,14 +894,24 @@
       return;
     }
 
-    // 1. Deterministischen Fall berechnen (exakt verifiziert)
-    const game = ENGINE.generateGame({
-      playerCount: state.form.playerCount,
-      victimMode: state.form.victimMode,
-      profileId: state.form.profileId,
-      scenarioId: state.form.scenarioId,
-      seed: state.form.seed || undefined,
-    });
+    // 1. Fest importierten Fall nutzen ODER deterministischen Fall berechnen (inkl. customScenario!)
+    let game;
+    if (state.activeExternalFixed && state.activeExternalFixed.game) {
+      game = state.activeExternalFixed.game;
+    } else {
+      const customScenario = findCustomScenarioById(state.form.scenarioId);
+      const effectiveCount = customScenario
+        ? Math.min(state.form.playerCount, Math.min(12, customScenario.characters.length))
+        : state.form.playerCount;
+      game = ENGINE.generateGame({
+        playerCount: effectiveCount,
+        victimMode: state.form.victimMode,
+        profileId: state.form.profileId,
+        scenarioId: state.form.scenarioId,
+        seed: state.form.seed || undefined,
+        customScenario,
+      });
+    }
 
     if (!game.verification || !game.verification.ok) {
       state.setupError = "Der Solver konnte für diese Kombination keinen konfliktfreien Fall finden. Bitte anderen Seed versuchen.";
@@ -697,7 +978,6 @@
     try {
       await hostRoom.startPeer();
       showToast(`Raum ${roomCode} ist live!`, "ok");
-      // URL query param setzen (hilft beim Reload/Kopieren)
       try {
         const url = new URL(window.location.href);
         url.searchParams.set("room", roomCode);
@@ -727,13 +1007,19 @@
           <label class="label" for="joinNickInput">Dein Name / Spitzname</label>
           <input id="joinNickInput" class="input" type="text" maxlength="24" placeholder="z. B. Mia" value="${escHtml(state.nickname)}" />
         </div>
+        <label style="display:flex;align-items:center;gap:0.55rem;font-size:0.84rem;cursor:pointer;">
+          <input id="testTabModeCheck" type="checkbox" ${state.testTabMode ? "checked" : ""} />
+          <span>🧪 <strong>Test-Tab-Modus</strong> (eigenes Spieler-Token nur für diesen Tab — ideal zum Testen mit mehreren Tabs im selben Browser)</span>
+        </label>
         <button id="connectBtn" class="btn btn-primary" ${state.connecting ? "disabled" : ""}>
           ${state.connecting ? "⏳ Verbinde..." : "🔑 Raum beitreten"}
         </button>
+
+        <div id="p2pLogBox" class="log-box ${state.p2pLogs.length === 0 ? "hidden" : ""}">${renderLogLines(state.p2pLogs)}</div>
       </div>
 
       <p class="muted" style="font-size:0.82rem;margin:0.85rem 0 0;line-height:1.45;">
-        Falls du kurz die Seite neu lädst, bekommst du über dein lokales Token automatisch wieder exakt deine Rolle zurück. Klappt WebRTC im WLAN nicht? Wechsle auf den <button id="switchOfflineLink" class="btn-ghost" style="padding:0;text-decoration:underline;color:var(--accent);">Offline / Seed-Modus</button>.
+        Falls du kurz die Seite neu lädst, bekommst du über dein lokales Token automatisch wieder exakt deine Rolle zurück. Klappt WebRTC im WLAN/Mobilfunk (z. B. bei aktivem VPN) nicht? Wechsle auf den <button id="switchOfflineLink" class="btn-ghost" style="padding:0;text-decoration:underline;color:var(--accent);">Offline / Seed-Modus</button>.
       </p>
     `;
   }
@@ -747,9 +1033,16 @@
       state.view = "offline-setup";
       render();
     };
+    const testCheck = document.getElementById("testTabModeCheck");
+    if (testCheck) {
+      testCheck.onchange = () => {
+        state.testTabMode = testCheck.checked;
+      };
+    }
     document.getElementById("connectBtn").onclick = async () => {
       const code = document.getElementById("joinRoomInput").value.trim().toUpperCase();
       const nick = document.getElementById("joinNickInput").value.trim() || "Gast";
+      if (testCheck) state.testTabMode = testCheck.checked;
       if (!code || code.length < 4) {
         state.setupError = "Bitte gib einen gültigen Raumcode ein.";
         render();
@@ -757,7 +1050,9 @@
       }
       state.roomCode = code;
       state.nickname = nick;
-      localStorage.setItem(LS_KEY_NICK, nick);
+      if (!state.testTabMode) {
+        localStorage.setItem(LS_KEY_NICK, nick);
+      }
       state.setupError = "";
       state.connecting = true;
       state.p2pLogs = [];
@@ -927,12 +1222,29 @@
   }
 
   function renderLobby(p) {
-    const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(state.roomCode)}`;
+    const baseOrigin = `${window.location.origin}${window.location.pathname}`;
+    const inviteUrl = `${baseOrigin}?room=${encodeURIComponent(state.roomCode)}`;
     const claimed = (p.roster || []).filter((r) => r.claimed).length;
+    const openSlots = Math.max(0, p.totalPlayers - claimed);
+    const botCount = (p.roster || []).filter((r) => r.isBot).length;
+    const testTabLinks = Array.from({ length: openSlots }, (_, i) => {
+      const label = `Test ${claimed + i + 1}`;
+      const href = `${baseOrigin}?room=${encodeURIComponent(state.roomCode)}&test=1&nick=${encodeURIComponent(label)}`;
+      return `<a href="${escHtml(href)}" target="_blank" rel="noopener" class="btn btn-secondary" style="font-size:0.78rem;padding:0.4rem 0.65rem;">↗ ${escHtml(label)}</a>`;
+    }).join("");
+
+    const extBadge = p.verificationSummary?.isExternal
+      ? p.verificationSummary.textOnly
+        ? `<span class="badge badge-neutral" style="font-size:0.7rem;">📂 Extern · Freitext</span>`
+        : `<span class="badge badge-ok" style="font-size:0.7rem;">📂 Extern · Logik OK</span>`
+      : "";
 
     return `
       <section class="card" style="padding:1.25rem;text-align:center;">
-        <div class="badge badge-accent" style="margin-bottom:0.5rem;">${escHtml(p.profile.shortLabel)} · ${p.victimMode === "player" ? "Spieler-Opfer" : "NPC-Opfer"}</div>
+        <div style="display:flex;justify-content:center;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.5rem;">
+          <span class="badge badge-accent">${escHtml(p.profile.shortLabel)} · ${p.victimMode === "player" ? "Spieler-Opfer" : "NPC-Opfer"}</span>
+          ${extBadge}
+        </div>
         <h2 class="font-serif-display" style="margin:0 0 0.35rem;font-size:1.55rem;">${escHtml(p.scenario.title)}</h2>
         <p class="muted" style="margin:0 0 1rem;font-size:0.86rem;">
           Teile diesen Raumcode — sobald alle <strong>${p.totalPlayers}</strong> Personen beigetreten sind und „Bereit“ tippen, startet das Spiel automatisch.
@@ -968,10 +1280,38 @@
 
       ${
         state.mode === "host"
-          ? `<details class="card-soft" style="margin-top:0.9rem;padding:0.75rem 0.9rem;">
-              <summary style="cursor:pointer;font-size:0.84rem;font-weight:600;" class="muted">Verbindungs-Log anzeigen</summary>
-              <div id="p2pLogBox" class="log-box" style="margin-top:0.55rem;">${renderLogLines(state.p2pLogs)}</div>
-            </details>`
+          ? `
+          <details id="lobbyTestDetails" class="card" style="margin-top:0.9rem;padding:0.85rem 1rem;" ${state.showLobbyTestPanel ? "open" : ""}>
+            <summary style="cursor:pointer;font-size:0.88rem;font-weight:700;display:flex;align-items:center;justify-content:space-between;list-style:none;">
+              <span>🧪 Test-Modus (ohne 5 Handys testen)</span>
+              <span class="badge badge-neutral">${openSlots} frei${botCount > 0 ? ` · ${botCount} Bot(s)` : ""}</span>
+            </summary>
+            <div style="margin-top:0.75rem;display:grid;gap:0.75rem;">
+              <div style="font-size:0.82rem;line-height:1.45;" class="muted">
+                <strong>Variante A — Allein durchspielen (1 Tab):</strong> Test-Bots füllen die leeren Plätze, klicken automatisch „Bereit“ und stimmen im Finale zufällig ab — du steuerst das Tempo komplett selbst.
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
+                ${openSlots > 0 ? `<button id="fillBotsBtn" type="button" class="btn btn-primary" style="font-size:0.84rem;padding:0.5rem 0.9rem;">🤖 ${openSlots} freie Plätze mit Test-Bots füllen</button>` : ""}
+                ${botCount > 0 ? `<button id="removeBotsBtn" type="button" class="btn btn-danger" style="font-size:0.82rem;padding:0.45rem 0.8rem;">Test-Bots entfernen</button>` : ""}
+              </div>
+              ${
+                openSlots > 0
+                  ? `
+                <div style="font-size:0.82rem;line-height:1.45;" class="muted">
+                  <strong>Variante B — Echtes P2P in mehreren Tabs:</strong> Jeder Link öffnet einen Tab mit eigenem <code>sessionStorage</code>-Token im selben Browser.
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:0.4rem;">
+                  ${testTabLinks}
+                </div>`
+                  : ""
+              }
+            </div>
+          </details>
+
+          <details class="card-soft" style="margin-top:0.75rem;padding:0.75rem 0.9rem;">
+            <summary style="cursor:pointer;font-size:0.84rem;font-weight:600;" class="muted">Verbindungs-Log anzeigen</summary>
+            <div id="p2pLogBox" class="log-box" style="margin-top:0.55rem;">${renderLogLines(state.p2pLogs)}</div>
+          </details>`
           : ""
       }
       <input id="hiddenInviteVal" type="hidden" value="${escHtml(inviteUrl)}" />
@@ -997,6 +1337,7 @@
                 ${r.claimed ? escHtml(r.nickname) : '<span class="muted">Wartet auf Spieler*in...</span>'}
                 ${isMe ? ' <span class="badge badge-neutral" style="font-size:0.68rem;">Du</span>' : ""}
                 ${r.isHost ? ' <span class="badge badge-neutral" style="font-size:0.68rem;">Host</span>' : ""}
+                ${r.isBot ? ' <span class="badge badge-neutral" style="font-size:0.68rem;">🤖 Bot</span>' : ""}
               </span>
             </div>
             ${statusBadge}
@@ -1024,6 +1365,26 @@
         showToast(state.roomCode, "info");
       }
     };
+    const testDet = document.getElementById("lobbyTestDetails");
+    if (testDet) testDet.ontoggle = () => { state.showLobbyTestPanel = testDet.open; };
+    const fillBtn = document.getElementById("fillBotsBtn");
+    if (fillBtn && hostRoom) {
+      fillBtn.onclick = () => {
+        state.showLobbyTestPanel = true;
+        const added = hostRoom.fillWithTestBots();
+        if (added > 0) showToast(`${added} Test-Bot(s) beigetreten — tippe „Bereit zum Starten“!`, "ok");
+        render();
+      };
+    }
+    const remBtn = document.getElementById("removeBotsBtn");
+    if (remBtn && hostRoom) {
+      remBtn.onclick = () => {
+        state.showLobbyTestPanel = true;
+        const removed = hostRoom.removeTestBots();
+        if (removed > 0) showToast(`${removed} Test-Bot(s) entfernt.`, "ok");
+        render();
+      };
+    }
   }
 
   function renderPhaseStepper(currentPhaseId) {
@@ -1554,18 +1915,37 @@
         </div>
       </details>
 
-      <div style="text-align:center;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.65rem;">
+        ${
+          hostRoom || offlineFullGame
+            ? `<button id="exportCaseJsonBtn" class="btn btn-secondary">💾 Fall als JSON exportieren</button>`
+            : ""
+        }
         <button id="newGameBtn" class="btn btn-primary">🕯️ Neues Krimi-Dinner starten</button>
       </div>
     `;
   }
 
   function bindReveal() {
+    const expBtn = document.getElementById("exportCaseJsonBtn");
+    if (expBtn) {
+      expBtn.onclick = () => {
+        const g = (hostRoom && hostRoom.game) || offlineFullGame;
+        if (!g) return;
+        const jsonObj = CASE_FORMAT.exportGameAsExternalJson(g);
+        const fname = `${(g.scenario.id || "krimi_fall").replace(/[^a-z0-9_-]/gi, "_")}_${g.seed}.krimi.json`;
+        downloadJsonFile(jsonObj, fname);
+        showToast("Fall als krimi-case/v1 JSON exportiert!", "ok");
+      };
+    }
     document.getElementById("newGameBtn").onclick = () => {
       cleanupSession();
       try {
         const url = new URL(window.location.href);
         url.searchParams.delete("room");
+        url.searchParams.delete("test");
+        url.searchParams.delete("tab");
+        url.searchParams.delete("nick");
         window.history.replaceState({}, "", url.toString());
       } catch (_) {}
       state.view = "home";
@@ -1717,10 +2097,21 @@
 
   initTheme();
 
-  // Auto-open Join view if URL contains ?room=XXXXX
+  // Auto-open Join view if URL contains ?room=XXXXX (+ optional ?test=1 / ?tab=N / ?nick=NAME)
   try {
     const params = new URLSearchParams(window.location.search);
     const roomParam = params.get("room");
+    const testParam = params.get("test");
+    const tabParam = params.get("tab");
+    const nickParam = params.get("nick");
+    if (testParam === "1" || testParam === "true" || tabParam) {
+      state.testTabMode = true;
+    }
+    if (nickParam) {
+      state.nickname = nickParam.trim().slice(0, 24);
+    } else if (tabParam && !roomParam) {
+      state.nickname = `Test ${tabParam}`;
+    }
     if (roomParam) {
       state.roomCode = roomParam.trim().toUpperCase();
       state.view = "join-setup";
